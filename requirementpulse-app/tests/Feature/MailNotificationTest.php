@@ -4,17 +4,19 @@ namespace Tests\Feature;
 
 use App\Mail\RequirementTestMail;
 use App\Mail\RequirementUpdateMail;
+use App\Models\User;
 use App\Models\RequirementNotification;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\Support\MakesFixtures;
 use Tests\TestCase;
 
 class MailNotificationTest extends TestCase
 {
-    use RefreshDatabase, MakesFixtures;
+    use DatabaseMigrations, MakesFixtures;
 
     public function test_requirement_publication_queues_one_email_per_affected_student(): void
     {
@@ -73,7 +75,11 @@ class MailNotificationTest extends TestCase
         Mail::assertQueued(RequirementUpdateMail::class, function (RequirementUpdateMail $mail) use ($requirementId) {
             return $mail->version->requirement_id === $requirementId
                 && $mail->version->version_no === 2
-                && $mail->version->change_reason === 'Clarified instructions';
+                && $mail->version->change_reason === 'Clarified instructions'
+                && collect($mail->changes)->contains(fn (array $change) =>
+                    $change['field'] === 'Instructions'
+                    && $change['previous'] === 'Write a 3-page case study.'
+                    && $change['updated'] === 'Submit a revised report.');
         });
     }
 
@@ -133,7 +139,130 @@ class MailNotificationTest extends TestCase
         $exitCode = Artisan::call('mail:test', ['recipient' => 'recipient@example.test']);
 
         $this->assertSame(0, $exitCode);
-        $this->assertStringContainsString('SMTP test email sent successfully', Artisan::output());
+        $this->assertStringContainsString('transport accepted', Artisan::output());
         Mail::assertSent(RequirementTestMail::class, 1);
+    }
+
+    public function test_mail_test_command_rejects_array_mailer(): void
+    {
+        config()->set('mail.default', 'array');
+
+        $exitCode = Artisan::call('mail:test', ['recipient' => 'recipient@example.test']);
+
+        $this->assertSame(1, $exitCode);
+        $this->assertStringContainsString('is not SMTP', Artisan::output());
+    }
+
+    public function test_missing_and_invalid_recipient_addresses_are_skipped(): void
+    {
+        Mail::fake();
+
+        $instructor = $this->makeUser('instructor');
+        [$section, $students] = $this->makeSection($instructor, 3);
+        $students->first()->update(['email' => '']);
+        $students->last()->update(['email' => 'not-an-email']);
+        Sanctum::actingAs($instructor);
+
+        $this->postJson('/api/requirements', $this->requirementPayload($section))->assertCreated();
+
+        Mail::assertQueued(RequirementUpdateMail::class, 1);
+        $this->assertSame(3, RequirementNotification::count());
+    }
+
+    public function test_each_distinct_affected_email_is_queued_once(): void
+    {
+        Mail::fake();
+
+        $instructor = $this->makeUser('instructor');
+        [$section, $students] = $this->makeSection($instructor, 3);
+        Sanctum::actingAs($instructor);
+
+        $this->postJson('/api/requirements', $this->requirementPayload($section))->assertCreated();
+
+        $queue = Mail::queued(RequirementUpdateMail::class);
+        $addresses = $queue
+            ->flatMap(fn (RequirementUpdateMail $mail) => $mail->to)
+            ->pluck('address')
+            ->unique()
+            ->values();
+
+        $this->assertCount(3, $addresses);
+        Mail::assertQueued(RequirementUpdateMail::class, 3);
+        $this->assertSame(3, RequirementNotification::count());
+    }
+
+    public function test_unaffected_student_does_not_receive_email(): void
+    {
+        Mail::fake();
+
+        $instructor = $this->makeUser('instructor');
+        [$section, $students] = $this->makeSection($instructor, 2);
+        $unaffected = $this->makeUser();
+        Sanctum::actingAs($instructor);
+
+        $this->postJson('/api/requirements', $this->requirementPayload($section))->assertCreated();
+
+        Mail::assertQueued(RequirementUpdateMail::class, 2);
+        Mail::assertNotQueued(RequirementUpdateMail::class, function (RequirementUpdateMail $mail) use ($unaffected) {
+            return $mail->hasTo($unaffected->email);
+        });
+    }
+
+    public function test_initial_administrator_seeding_does_not_overwrite_existing_admin(): void
+    {
+        $admin = $this->makeUser(User::ADMIN, [
+            'id_number' => 'KEEP-ME',
+            'full_name' => 'Existing Admin',
+        ]);
+
+        config()->set('app.initial_admin_password', 'A-very-secure-setup-password');
+        config()->set('app.initial_admin_email', 'new-admin@example.test');
+        $this->artisan('db:seed')->assertSuccessful();
+
+        $this->assertSame('Existing Admin', $admin->fresh()->full_name);
+        $this->assertSame(1, User::where('role', User::ADMIN)->count());
+    }
+
+    public function test_requirement_update_mailable_renders_change_comparison_and_safe_application_link(): void
+    {
+        $instructor = $this->makeUser('instructor');
+        [$section] = $this->makeSection($instructor, 1);
+        Sanctum::actingAs($instructor);
+        $requirementId = $this->postJson('/api/requirements', $this->requirementPayload($section))
+            ->assertCreated()
+            ->json('requirement.requirement_id');
+
+        $this->putJson("/api/requirements/{$requirementId}", [
+            'instructions' => 'Submit a revised report.',
+            'reason' => 'Clarified instructions',
+            'targets' => [['section_id' => $section->section_id]],
+        ])->assertCreated();
+
+        $version = \App\Models\RequirementVersion::where('requirement_id', $requirementId)
+            ->where('version_no', 2)
+            ->firstOrFail();
+        config()->set('app.url', 'https://portal.example.test');
+
+        $mail = new RequirementUpdateMail($version, ["Section: {$section->section_code}"]);
+        $html = $mail->render();
+
+        $this->assertStringContainsString('Actual changes', $html);
+        $this->assertStringContainsString('Write a 3-page case study.', $html);
+        $this->assertStringContainsString('Submit a revised report.', $html);
+        $this->assertStringContainsString("https://portal.example.test/#/requirements/{$requirementId}", $html);
+    }
+
+    public function test_email_is_not_queued_when_requirement_transaction_rolls_back(): void
+    {
+        Mail::fake();
+        $instructor = $this->makeUser('instructor');
+        [$section] = $this->makeSection($instructor, 1);
+
+        DB::beginTransaction();
+        Sanctum::actingAs($instructor);
+        $this->postJson('/api/requirements', $this->requirementPayload($section))->assertCreated();
+        DB::rollBack();
+
+        Mail::assertNothingQueued();
     }
 }

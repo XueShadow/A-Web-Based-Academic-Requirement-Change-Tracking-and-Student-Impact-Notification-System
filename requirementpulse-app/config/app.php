@@ -54,6 +54,11 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    'initial_admin_id_number' => env('INITIAL_ADMIN_ID_NUMBER', 'ADMIN001'),
+    'initial_admin_name' => env('INITIAL_ADMIN_NAME', 'System Administrator'),
+    'initial_admin_email' => env('INITIAL_ADMIN_EMAIL'),
+    'initial_admin_password' => env('INITIAL_ADMIN_PASSWORD'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

@@ -42,7 +42,16 @@ php artisan test
 
 ## Initial account
 
-The database seeder creates only the initial administrator (`ADMIN001`). The seeded password is `password`; change this credential before using the application outside a controlled development environment.
+The database seeder creates the initial administrator only when no administrator account already exists. Configure the following values in `.env` before running `php artisan db:seed` for the first time:
+
+```dotenv
+INITIAL_ADMIN_ID_NUMBER=ADMIN001
+INITIAL_ADMIN_NAME="System Administrator"
+INITIAL_ADMIN_EMAIL="admin@example.com"
+INITIAL_ADMIN_PASSWORD="a-long-random-password"
+```
+
+Use a password of at least 12 characters. It is hashed by Laravel and must never be committed or logged. Repeated seeding preserves existing administrator accounts and never overwrites their credentials.
 
 ## Available workflows
 
@@ -72,6 +81,7 @@ In-app notifications are always created for affected students. Email delivery is
 3. Open `requirementpulse-app/.env` and configure:
 
 ```dotenv
+APP_URL=https://your-deployed-domain.example
 MAIL_MAILER=smtp
 MAIL_SCHEME=smtps
 MAIL_HOST=smtp.gmail.com

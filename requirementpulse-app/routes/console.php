@@ -41,11 +41,20 @@ Artisan::command('mail:test {recipient}', function (string $recipient) {
 
     try {
         Mail::to($recipient)->send(new RequirementTestMail());
-        $this->info("SMTP test email sent successfully to {$recipient}.");
+        $this->info("Configuration valid and SMTP transport accepted the test message for {$recipient}. Delivery to the recipient's inbox is not confirmed.");
         return self::SUCCESS;
     } catch (\Throwable $exception) {
-        $this->error('SMTP test email failed.');
-        $this->warn('Check Gmail 2-Step Verification, App Password, host/port, network access, and Laravel logs.');
+        $message = strtolower($exception->getMessage());
+        if (str_contains($message, 'authentication') || str_contains($message, 'username') || str_contains($message, 'password') || str_contains($message, '535')) {
+            $this->error('SMTP authentication failed.');
+        } elseif (str_contains($message, 'timed out') || str_contains($message, 'connection') || str_contains($message, 'could not connect') || str_contains($message, 'dns')) {
+            $this->error('SMTP connection failed.');
+        } elseif (str_contains($message, 'recipient') || str_contains($message, 'mailbox') || str_contains($message, '550')) {
+            $this->error('SMTP recipient or sender delivery was rejected.');
+        } else {
+            $this->error('SMTP delivery could not be verified.');
+        }
+        $this->warn('Check Gmail 2-Step Verification, App Password, host/port, sender address, network access, and Laravel logs.');
         report($exception);
         return self::FAILURE;
     }

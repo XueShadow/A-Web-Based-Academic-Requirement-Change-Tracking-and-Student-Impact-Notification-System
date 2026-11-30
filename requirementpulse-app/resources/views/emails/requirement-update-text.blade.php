@@ -1,29 +1,40 @@
 RequirementPulse
 Academic requirement update
 
-{{ $version->requirement->title }}
-Version {{ $version->version_no }}
-Published or updated by {{ $version->editor?->full_name ?? 'Requirement instructor' }}
+{{ $snapshot['title'] }}
+Version {{ $snapshot['version_no'] }}
+{{ $snapshot['version_no'] === 1 ? 'Published' : 'Published or updated' }} by {{ $snapshot['instructor'] }}
 
-@if ($version->description)
+@if ($snapshot['description'])
 Description:
-{{ $version->description }}
+{{ $snapshot['description'] }}
 @endif
 Instructions:
-{{ $version->instructions }}
+{{ $snapshot['instructions'] }}
 
 Modification reason:
-{{ $version->change_reason ?: 'Original publication' }}
+{{ $snapshot['reason'] ?: 'Original publication' }}
 
-Deadline: {{ $version->deadline->format('F j, Y \a\t g:i A') }}
-Submission format: {{ $version->submission_format }}
-Submission method: {{ $version->submission_method ?: 'Not specified' }}
+@if ($snapshot['version_no'] > 1)
+ACTUAL CHANGES
+@foreach ($changes as $change)
+{{ $change['field'] }}
+Previous: {{ $change['previous'] }}
+Updated: {{ $change['updated'] }}
+
+@endforeach
+@else
+This is the original publication.
+@endif
+Deadline: {{ $snapshot['deadline'] ? \Carbon\Carbon::parse($snapshot['deadline'])->format('F j, Y at g:i A') : 'Not specified' }}
+Submission format: {{ $snapshot['submission_format'] ?: 'Not specified' }}
+Submission method: {{ $snapshot['submission_method'] ?: 'Not specified' }}
 @if ($targetLabels)
 Affected section/group: {{ implode(', ', $targetLabels) }}
 @endif
 
 Please review this update and acknowledge it in RequirementPulse.
 
-View requirement: {{ rtrim((string) config('app.url'), '/') }}/#/requirements/{{ $version->requirement_id }}
+View requirement: {{ rtrim((string) config('app.url'), '/') }}/#/requirements/{{ $snapshot['requirement_id'] }}
 
 RequirementPulse · Every Change. Every Update. Everyone Informed.

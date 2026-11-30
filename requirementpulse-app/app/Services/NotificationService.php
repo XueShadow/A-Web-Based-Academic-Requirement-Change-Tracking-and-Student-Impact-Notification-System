@@ -8,6 +8,7 @@ use App\Models\Group;
 use App\Models\RequirementNotification;
 use App\Models\RequirementVersion;
 use App\Models\Section;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -52,17 +53,19 @@ class NotificationService
             }
             $sentAddresses[strtolower($email)] = true;
 
-            try {
-                Mail::to($email)->queue(new RequirementUpdateMail($version, $targetLabels));
-            } catch (Throwable $exception) {
-                Log::error('RequirementPulse email dispatch failed.', [
-                    'requirement_id' => $version->requirement_id,
-                    'version_id' => $version->version_id,
-                    'version_no' => $version->version_no,
-                    'affected_id' => $affected->affected_id,
-                    'exception' => $exception::class,
-                ]);
-            }
+            DB::afterCommit(function () use ($email, $version, $targetLabels, $affected) {
+                try {
+                    Mail::to($email)->queue(new RequirementUpdateMail($version, $targetLabels));
+                } catch (Throwable $exception) {
+                    Log::error('RequirementPulse email dispatch failed.', [
+                        'requirement_id' => $version->requirement_id,
+                        'version_id' => $version->version_id,
+                        'version_no' => $version->version_no,
+                        'affected_id' => $affected->affected_id,
+                        'exception' => $exception::class,
+                    ]);
+                }
+            });
         }
 
         return count($rows);
