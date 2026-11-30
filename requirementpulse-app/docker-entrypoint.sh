@@ -13,11 +13,11 @@ if [ "$port" -lt 1024 ] || [ "$port" -gt 65535 ]; then
     exit 1
 fi
 
-if [ -n "${RAILWAY_ENVIRONMENT:-}" ] && [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
+if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
     export CACHE_STORE=file
     export SESSION_DRIVER=file
     export QUEUE_CONNECTION=sync
-    echo "WARNING: Railway is using SQLite. Configure Neon PostgreSQL before relying on database writes; SQLite data in this container is not durable." >&2
+    echo "WARNING: The container is using SQLite. Configure Neon PostgreSQL before relying on database writes; SQLite data in this container is not durable." >&2
 fi
 
 sed -i "s/^Listen [0-9][0-9]*$/Listen $port/" /etc/apache2/ports.conf
