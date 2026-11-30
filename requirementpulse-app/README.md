@@ -113,6 +113,49 @@ php artisan migrate
 The test command validates the recipient and SMTP environment variables, sends a test Mailable, and reports success or failure without displaying credentials. Automated email tests use `Mail::fake()` and do not require Gmail access.
 The command refuses to claim SMTP success when `MAIL_MAILER=log`, `array`, or another non-SMTP mailer is configured.
 
+## Container deployment
+
+There is deliberately no `render.yaml`: the guided setup uses Render's dashboard so you can select the free web-service plan and configure Neon/Resend secrets before the first deployment, without a Blueprint auto-creating services.
+
+`Dockerfile` builds the Vite assets with Node.js 22, installs Composer production dependencies on PHP 8.3, and serves the Laravel `public/` directory with Apache. The image includes `pdo_pgsql`, `mbstring`, XML, ZIP, and OPcache. Apache listens on Render's `PORT` (defaulting to `10000`).
+
+At startup the container runs `php artisan migrate --force`. This applies only pending migrations; the existing migrations create tables, add a nullable target column, or no-op for the MySQL-only history triggers on PostgreSQL. If both `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` are set, it runs `DatabaseSeeder`; that seeder creates an administrator only if one does not already exist. Set a unique ID, name, valid email, and a password of at least 12 characters in Render's environment settings. Never commit these values.
+
+For a Render/Neon production environment, configure environment variables in the Render dashboard:
+
+```dotenv
+APP_ENV=production
+APP_DEBUG=false
+APP_KEY=<generate securely in Render>
+APP_URL=https://<your-render-service>.onrender.com
+LOG_CHANNEL=stderr
+DB_CONNECTION=pgsql
+DB_HOST=<Neon host>
+DB_PORT=5432
+DB_DATABASE=<Neon database>
+DB_USERNAME=<Neon role>
+DB_PASSWORD=<Neon password>
+DB_SSLMODE=require
+SESSION_DRIVER=file
+QUEUE_CONNECTION=sync
+MAIL_MAILER=resend
+RESEND_API_KEY=<store only in Render>
+MAIL_FROM_ADDRESS=<verified sender address>
+MAIL_FROM_NAME=RequirementPulse
+```
+
+`resend/resend-php` is the Laravel 12-compatible Resend transport dependency. Local Gmail SMTP remains available by setting `MAIL_MAILER=smtp` and the Gmail SMTP variables described above. Resend must be configured with a sender identity/domain that it permits.
+
+Render Free has no free background worker, so `QUEUE_CONNECTION=sync` processes queued mail synchronously after the database transaction commits. This preserves after-commit behavior and in-app notices, but email API latency can slow the publishing request; failed email delivery is logged and requires follow-up. A paid/dedicated queue worker can be adopted later without changing notification recipient logic.
+
+At the time of writing, Render Free web services sleep after 15 minutes of inactivity, cold starts can take about a minute, and local files are lost on sleep/restart/redeploy. Render also applies workspace hours, bandwidth, and build-pipeline quotas; do not attach paid services or a payment method if the deployment must remain strictly free. Neon Free currently lists 100 compute-unit hours and 1 GB storage per project, 5 GB public egress, and scale-to-zero after five minutes idle. Resend Free currently lists 3,000 transactional emails/month with a 100/day cap. Provider limits can change:
+
+- [Render free-instance limits](https://render.com/docs/free)
+- [Neon plans and quotas](https://neon.com/pricing)
+- [Resend email limits](https://resend.com/pricing)
+
+Render explicitly says Free instances are not for production, so use synthetic data and do not enter real student records. Do not use the container filesystem for durable user data. Neon connectivity, PostgreSQL migrations, and the production Docker build must be verified in the deployed environment; automated mail fakes do not prove email delivery.
+
 ### Queue operations
 
 ```powershell
