@@ -6,6 +6,14 @@ use Tests\TestCase;
 
 class FrontendShellTest extends TestCase
 {
+    public function test_https_forwarded_by_the_platform_proxy_is_used_for_asset_urls(): void
+    {
+        $this->withServerVariables(['HTTP_X_FORWARDED_PROTO' => 'https'])->get('/');
+
+        $this->assertTrue(request()->isSecure());
+        $this->assertStringStartsWith('https://', asset('build/assets/app.css'));
+    }
+
     public function test_application_home_serves_the_requirementpulse_frontend_shell(): void
     {
         $response = $this->get('/');
