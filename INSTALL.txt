@@ -1,0 +1,6 @@
+1. Copy public/rp/index.html into your Laravel project's public/rp/ folder.
+2. Copy app/Http/Controllers/InstructorSectionController.php into app/Http/Controllers/.
+3. In routes/api.php, inside the existing Route::middleware('role:instructor') group, add:
+       Route::get('/my-sections', \App\Http\Controllers\InstructorSectionController::class);
+4. php artisan serve, then open http://localhost:8000/rp/
+   (Same origin as the API, so no CORS setup is needed.)
