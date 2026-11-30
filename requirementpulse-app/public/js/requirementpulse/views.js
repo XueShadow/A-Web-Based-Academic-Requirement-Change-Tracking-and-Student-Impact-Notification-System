@@ -11,7 +11,7 @@ import {
     shortDate,
     statCard,
     statusBadge,
-} from './ui.js?v=mx36l194';
+} from './ui.js?v=mx3cijd2';
 
 const isStudent = (user) => ['student', 'class_representative'].includes(user.role);
 const isInstructor = (user) => user.role === 'instructor';
@@ -292,12 +292,14 @@ export function renderRequirementForm(user, requirements, requirement = null) {
         ? button('Save new version', 'save-requirement', { type: 'submit', icon: 'check' })
         : button('Publish requirement', 'create-requirement', { type: 'submit', icon: 'check' });
     const fields = editing ? `
+        <div class="field span-2"><label for="req-description">Description</label><textarea class="textarea" id="req-description" name="description">${esc(version.description || '')}</textarea></div>
         <div class="field span-2"><label for="req-instructions">Instructions</label><textarea class="textarea" id="req-instructions" name="instructions" required>${esc(version.instructions)}</textarea></div>
         <div class="field"><label for="req-deadline">Deadline</label><input class="input" id="req-deadline" name="deadline" type="datetime-local" value="${esc(deadlineValue)}" required></div>
         <div class="field"><label for="req-format">Submission format</label><input class="input" id="req-format" name="submission_format" maxlength="100" value="${esc(version.submission_format || '')}" required></div>
         <div class="field span-2"><label for="req-method">Submission method</label><input class="input" id="req-method" name="submission_method" maxlength="255" value="${esc(version.submission_method || '')}"></div>
         <div class="field span-2"><label for="req-reason">Reason for this change</label><input class="input" id="req-reason" name="reason" maxlength="255" placeholder="Explain why this requirement changed" required></div>`
         : `
+        <div class="field span-2"><label for="req-description">Description</label><textarea class="textarea" id="req-description" name="description" placeholder="Briefly describe the requirement"></textarea></div>
         <div class="field span-2"><label for="req-instructions">Instructions</label><textarea class="textarea" id="req-instructions" name="instructions" placeholder="Describe the work and expectations" required></textarea></div>
         <div class="field"><label for="req-deadline">Deadline</label><input class="input" id="req-deadline" name="deadline" type="datetime-local" value="${esc(deadlineValue)}" required></div>
         <div class="field"><label for="req-format">Submission format</label><input class="input" id="req-format" name="submission_format" maxlength="100" placeholder="PDF, DOCX…" required></div>
@@ -333,6 +335,7 @@ function detailRow(label, value, extraClass = '') {
 
 export function renderVersionSnapshotDetails(version) {
     const fields = [
+        ['Description', version.description || 'Not specified', 'prose'],
         ['Instructions', version.instructions || '—', 'prose'],
         ['Deadline', version.deadline || '—'],
         ['Submission format', version.submission_format || '—'],
@@ -377,6 +380,7 @@ export function renderRequirementDetail(requirement, versions, user, initialVers
                         ${detailRow('Deadline', esc(shortDate(version.deadline)))}
                         ${detailRow('Format', esc(version.submission_format || '—'))}
                         ${detailRow('Method', esc(version.submission_method || 'Not specified'))}
+                        ${detailRow('Description', esc(version.description || 'Not specified'), 'prose')}
                         ${detailRow('Instructions', esc(version.instructions || '—'), 'prose')}
                         ${requirement.my_status ? detailRow('Your status', statusBadge(requirement.my_status)) : ''}
                     </div>
@@ -442,7 +446,7 @@ export function renderNotificationDetail(result, notificationId) {
     return `${pageHeading('Notification detail', `Version ${esc(version.version_no || '')}`, 'The backend marked this notification as read when it was opened.', button('Back to notifications', 'navigate', { style: 'quiet', attrs: 'data-href="#/notifications"' }))}
         <div class="detail-grid"><section class="glass-card card stack-gap"><div class="card-header"><div><h2>What changed</h2><p>${esc(version.change_reason || 'Original publication')}</p></div>${badge(`v${version.version_no || 1}`, 'success')}</div>${content}</section>
         <aside class="glass-card card stack-gap"><div class="card-header"><div><h2>Current version</h2><p>Requirement details from the API</p></div>${icon('file', 17)}</div>
-            <div class="detail-list">${detailRow('Instructions', esc(version.instructions || '—'), 'prose')}${detailRow('Deadline', esc(shortDate(version.deadline)))}${detailRow('Format', esc(version.submission_format || '—'))}${detailRow('Method', esc(version.submission_method || 'Not specified'))}</div>
+            <div class="detail-list">${detailRow('Description', esc(version.description || 'Not specified'), 'prose')}${detailRow('Instructions', esc(version.instructions || '—'), 'prose')}${detailRow('Deadline', esc(shortDate(version.deadline)))}${detailRow('Format', esc(version.submission_format || '—'))}${detailRow('Method', esc(version.submission_method || 'Not specified'))}</div>
             ${button('Acknowledge this update', 'acknowledge-notification', { icon: 'check', attrs: `data-id="${esc(notificationId)}"` })}</aside></div>`;
 }
 
@@ -589,8 +593,8 @@ export function renderSections(sections, section = null, instructors = []) {
     const groups = (section.groups || []).map((group) => `<article class="glass-card card group-card"><div class="card-header"><div><h3>${esc(group.group_name)}</h3><p>${esc(group.students?.length || 0)} students · ID ${esc(group.group_id)}</p></div><span class="badge">Group ${esc(group.group_id)}</span></div>
         <div class="table-wrap"><table><thead><tr><th>Student</th><th>ID</th><th></th></tr></thead><tbody>${(group.students || []).map((student) => `<tr><td>${esc(student.full_name)}</td><td class="mono">${esc(student.id_number)}</td><td><button class="btn btn-danger btn-small" data-action="remove-group-member" data-section="${esc(section.section_id)}" data-group="${esc(group.group_id)}" data-student="${esc(student.user_id)}">Remove</button></td></tr>`).join('') || '<tr><td colspan="3">No students in this group.</td></tr>'}</tbody></table></div>
         <form class="inline-entry-form" data-form="add-group-members" data-section="${esc(section.section_id)}" data-group="${esc(group.group_id)}">
-            <div class="inline-entry-copy"><label for="group-members-${esc(group.group_id)}">Add students to this group</label><p>Enter student user IDs separated by commas.</p></div>
-            <div class="inline-entry-controls"><input class="input" id="group-members-${esc(group.group_id)}" name="student_ids" placeholder="e.g. 101, 102" required><button class="btn btn-secondary btn-small" type="submit">${icon('plus', 13)}Add members</button></div>
+            <div class="inline-entry-copy"><label for="group-members-${esc(group.group_id)}">Add students to this group</label><p>Enter institution IDs for students already in this section.</p></div>
+            <div class="inline-entry-controls"><input class="input" id="group-members-${esc(group.group_id)}" name="student_ids" placeholder="e.g. 24-00426, STU001" required><button class="btn btn-secondary btn-small" type="submit">${icon('plus', 13)}Add members</button></div>
         </form>
         </article>`).join('');
     const sectionActions = `<div class="toolbar">${button('Back to sections', 'navigate', { style: 'quiet', attrs: 'data-href="#/sections"' })}<button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#edit-section-modal" aria-haspopup="dialog">${icon('layers', 15)}<span>Edit section</span></button></div>`;
@@ -599,8 +603,8 @@ export function renderSections(sections, section = null, instructors = []) {
         <div class="stack">
             <section class="glass-card card"><div class="card-header"><div><h2>Section members</h2><p>Only student and class representative accounts can be members.</p></div>${badge(`${section.students?.length || 0} members`)}</div>
                 <form class="inline-entry-form" data-form="add-section-members" data-id="${esc(section.section_id)}">
-                    <div class="inline-entry-copy"><label for="section-members-${esc(section.section_id)}">Add students to this section</label><p>Enter student user IDs separated by commas.</p></div>
-                    <div class="inline-entry-controls"><input class="input" id="section-members-${esc(section.section_id)}" name="student_ids" placeholder="e.g. 101, 102" required><button class="btn btn-secondary btn-small" type="submit">${icon('plus', 13)}Add members</button></div>
+                    <div class="inline-entry-copy"><label for="section-members-${esc(section.section_id)}">Add students to this section</label><p>Enter student institution IDs separated by commas.</p></div>
+                    <div class="inline-entry-controls"><input class="input" id="section-members-${esc(section.section_id)}" name="student_ids" placeholder="e.g. 24-00426, STU001" required><button class="btn btn-secondary btn-small" type="submit">${icon('plus', 13)}Add members</button></div>
                 </form>
                 <div class="table-wrap"><table><thead><tr><th>Student</th><th>ID</th><th></th></tr></thead><tbody>${sectionMembers || '<tr><td colspan="3">No members.</td></tr>'}</tbody></table></div>
             </section>

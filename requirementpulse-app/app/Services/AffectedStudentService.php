@@ -48,7 +48,7 @@ class AffectedStudentService
         return User::whereIn('user_id', $ids->unique()->values())
             ->where('is_active', true)
             ->orderBy('full_name')
-            ->get(['user_id', 'id_number', 'full_name']);
+            ->get(['user_id', 'id_number', 'full_name', 'email']);
     }
 
     /** Save the instructor's selection and the resulting students for a version. */

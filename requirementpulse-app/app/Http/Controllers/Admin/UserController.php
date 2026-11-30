@@ -86,6 +86,7 @@ class UserController extends Controller
         if (isset($data['password'])) {
             $data['password_hash'] = $data['password'];
             unset($data['password']);
+            $user->tokens()->delete();
         }
         $user->update($data);
 

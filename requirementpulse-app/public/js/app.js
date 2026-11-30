@@ -1,4 +1,4 @@
-import { api, clearToken, getToken, setToken } from './requirementpulse/api.js?v=mx36l194';
+import { api, clearToken, getToken, setToken } from './requirementpulse/api.js?v=mx3cijd2';
 import {
     renderAuditLogs,
     renderComparison,
@@ -17,14 +17,16 @@ import {
     renderShell,
     renderVersionSnapshotDetails,
     renderUsers,
-} from './requirementpulse/views.js?v=mx36l194';
-import { esc, icon, setLoading } from './requirementpulse/ui.js?v=mx36l194';
+} from './requirementpulse/views.js?v=mx3cijd2';
+import { esc, icon, setLoading } from './requirementpulse/ui.js?v=mx3cijd2';
 
 const root = document.querySelector('#app');
 const state = {
     user: null,
     requirements: [],
     pendingToasts: [],
+    savingNewUser: false,
+    savingNewSection: false,
 };
 let renderId = 0;
 
@@ -95,6 +97,17 @@ function confirmInModal(title, message, confirmLabel, confirmButtonStyle = 'dang
         confirmButton.addEventListener('click', onConfirm, { once: true });
         modalElement.addEventListener('hidden.bs.modal', onHidden, { once: true });
         instance.show();
+    });
+}
+
+async function hideModalAndWait(modalElement, errorMessage) {
+    const Modal = window.bootstrap?.Modal;
+    if (!modalElement || !Modal) throw new Error(errorMessage);
+    if (!modalElement.classList.contains('show')) return;
+
+    await new Promise((resolve) => {
+        modalElement.addEventListener('hidden.bs.modal', resolve, { once: true });
+        Modal.getOrCreateInstance(modalElement).hide();
     });
 }
 
@@ -410,11 +423,9 @@ function formValues(form) {
     return Object.fromEntries(new FormData(form).entries());
 }
 
-function parseStudentIds(value) {
-    const ids = String(value || '').split(/[,;\s]+/).filter(Boolean).map(Number);
-    if (!ids.length || ids.some((id) => !Number.isInteger(id) || id < 1)) {
-        throw new Error('Enter one or more valid numeric user IDs.');
-    }
+function parseStudentIdentifiers(value) {
+    const ids = String(value || '').split(/[,;\s]+/).map((id) => id.trim()).filter(Boolean);
+    if (!ids.length) throw new Error('Enter one or more student institution IDs.');
     return [...new Set(ids)];
 }
 
@@ -437,6 +448,7 @@ function buildRequirementPayload(form, editing) {
     const targets = getTargets(form, sectionId);
     const deadline = values.deadline ? `${values.deadline.replace('T', ' ')}:00` : '';
     const payload = {
+        description: values.description || null,
         instructions: values.instructions,
         deadline,
         submission_format: values.submission_format,
@@ -575,8 +587,19 @@ async function handleSubmit(event) {
                     role: values.role,
                 },
             });
-            showToast(`Account created. ID: ${user.id_number}`);
-            navigate('/users');
+            const cameFromCreateRoute = parseRoute().parts[1] === 'new';
+            state.savingNewUser = true;
+            try {
+                await hideModalAndWait(form.closest('.modal'), 'The account-creation modal could not be closed.');
+            } finally {
+                state.savingNewUser = false;
+            }
+            state.pendingToasts.push({ message: `Account created. ID: ${user.id_number}`, type: 'success' });
+            if (cameFromCreateRoute) {
+                navigate('/users');
+            } else {
+                renderRoute();
+            }
             return;
         }
         if (kind === 'update-user') {
@@ -608,8 +631,19 @@ async function handleSubmit(event) {
                     term: values.term.trim(),
                 },
             });
-            showToast('Section created.');
-            navigate('/sections');
+            const cameFromCreateRoute = parseRoute().parts[1] === 'new';
+            state.savingNewSection = true;
+            try {
+                await hideModalAndWait(form.closest('.modal'), 'The section-creation modal could not be closed.');
+            } finally {
+                state.savingNewSection = false;
+            }
+            state.pendingToasts.push({ message: 'Section created.', type: 'success' });
+            if (cameFromCreateRoute) {
+                navigate('/sections');
+            } else {
+                renderRoute();
+            }
             return;
         }
         if (kind === 'update-section') {
@@ -648,7 +682,7 @@ async function handleSubmit(event) {
         if (kind === 'add-section-members') {
             setLoading(submitButton, true, 'Adding…');
             const values = formValues(form);
-            await api(`/admin/sections/${form.dataset.id}/members`, { method: 'POST', body: { student_ids: parseStudentIds(values.student_ids) } });
+            await api(`/admin/sections/${form.dataset.id}/members`, { method: 'POST', body: { student_ids: parseStudentIdentifiers(values.student_ids) } });
             showToast('Section members added.');
             renderRoute();
             return;
@@ -656,7 +690,7 @@ async function handleSubmit(event) {
         if (kind === 'add-group-members') {
             setLoading(submitButton, true, 'Adding…');
             const values = formValues(form);
-            await api(`/admin/sections/${form.dataset.section}/groups/${form.dataset.group}/members`, { method: 'POST', body: { student_ids: parseStudentIds(values.student_ids) } });
+            await api(`/admin/sections/${form.dataset.section}/groups/${form.dataset.group}/members`, { method: 'POST', body: { student_ids: parseStudentIdentifiers(values.student_ids) } });
             showToast('Group members added.');
             renderRoute();
             return;
@@ -792,10 +826,10 @@ root.addEventListener('hidden.bs.modal', (event) => {
         formError?.classList.remove('visible');
         if (formError) formError.textContent = '';
     }
-    if (event.target.id === 'create-user-modal' && parseRoute().parts[1] === 'new') {
+    if (event.target.id === 'create-user-modal' && !state.savingNewUser && parseRoute().parts[1] === 'new') {
         navigate('/users');
     }
-    if (event.target.id === 'create-section-modal' && parseRoute().parts[0] === 'sections' && parseRoute().parts[1] === 'new') {
+    if (event.target.id === 'create-section-modal' && !state.savingNewSection && parseRoute().parts[0] === 'sections' && parseRoute().parts[1] === 'new') {
         navigate('/sections');
     }
     if (event.target.id === 'edit-section-modal') {

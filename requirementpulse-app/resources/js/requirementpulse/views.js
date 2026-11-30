@@ -292,12 +292,14 @@ export function renderRequirementForm(user, requirements, requirement = null) {
         ? button('Save new version', 'save-requirement', { type: 'submit', icon: 'check' })
         : button('Publish requirement', 'create-requirement', { type: 'submit', icon: 'check' });
     const fields = editing ? `
+        <div class="field span-2"><label for="req-description">Description</label><textarea class="textarea" id="req-description" name="description">${esc(version.description || '')}</textarea></div>
         <div class="field span-2"><label for="req-instructions">Instructions</label><textarea class="textarea" id="req-instructions" name="instructions" required>${esc(version.instructions)}</textarea></div>
         <div class="field"><label for="req-deadline">Deadline</label><input class="input" id="req-deadline" name="deadline" type="datetime-local" value="${esc(deadlineValue)}" required></div>
         <div class="field"><label for="req-format">Submission format</label><input class="input" id="req-format" name="submission_format" maxlength="100" value="${esc(version.submission_format || '')}" required></div>
         <div class="field span-2"><label for="req-method">Submission method</label><input class="input" id="req-method" name="submission_method" maxlength="255" value="${esc(version.submission_method || '')}"></div>
         <div class="field span-2"><label for="req-reason">Reason for this change</label><input class="input" id="req-reason" name="reason" maxlength="255" placeholder="Explain why this requirement changed" required></div>`
         : `
+        <div class="field span-2"><label for="req-description">Description</label><textarea class="textarea" id="req-description" name="description" placeholder="Briefly describe the requirement"></textarea></div>
         <div class="field span-2"><label for="req-instructions">Instructions</label><textarea class="textarea" id="req-instructions" name="instructions" placeholder="Describe the work and expectations" required></textarea></div>
         <div class="field"><label for="req-deadline">Deadline</label><input class="input" id="req-deadline" name="deadline" type="datetime-local" value="${esc(deadlineValue)}" required></div>
         <div class="field"><label for="req-format">Submission format</label><input class="input" id="req-format" name="submission_format" maxlength="100" placeholder="PDF, DOCX…" required></div>
@@ -333,6 +335,7 @@ function detailRow(label, value, extraClass = '') {
 
 export function renderVersionSnapshotDetails(version) {
     const fields = [
+        ['Description', version.description || 'Not specified', 'prose'],
         ['Instructions', version.instructions || '—', 'prose'],
         ['Deadline', version.deadline || '—'],
         ['Submission format', version.submission_format || '—'],
@@ -377,6 +380,7 @@ export function renderRequirementDetail(requirement, versions, user, initialVers
                         ${detailRow('Deadline', esc(shortDate(version.deadline)))}
                         ${detailRow('Format', esc(version.submission_format || '—'))}
                         ${detailRow('Method', esc(version.submission_method || 'Not specified'))}
+                        ${detailRow('Description', esc(version.description || 'Not specified'), 'prose')}
                         ${detailRow('Instructions', esc(version.instructions || '—'), 'prose')}
                         ${requirement.my_status ? detailRow('Your status', statusBadge(requirement.my_status)) : ''}
                     </div>
@@ -442,7 +446,7 @@ export function renderNotificationDetail(result, notificationId) {
     return `${pageHeading('Notification detail', `Version ${esc(version.version_no || '')}`, 'The backend marked this notification as read when it was opened.', button('Back to notifications', 'navigate', { style: 'quiet', attrs: 'data-href="#/notifications"' }))}
         <div class="detail-grid"><section class="glass-card card stack-gap"><div class="card-header"><div><h2>What changed</h2><p>${esc(version.change_reason || 'Original publication')}</p></div>${badge(`v${version.version_no || 1}`, 'success')}</div>${content}</section>
         <aside class="glass-card card stack-gap"><div class="card-header"><div><h2>Current version</h2><p>Requirement details from the API</p></div>${icon('file', 17)}</div>
-            <div class="detail-list">${detailRow('Instructions', esc(version.instructions || '—'), 'prose')}${detailRow('Deadline', esc(shortDate(version.deadline)))}${detailRow('Format', esc(version.submission_format || '—'))}${detailRow('Method', esc(version.submission_method || 'Not specified'))}</div>
+            <div class="detail-list">${detailRow('Description', esc(version.description || 'Not specified'), 'prose')}${detailRow('Instructions', esc(version.instructions || '—'), 'prose')}${detailRow('Deadline', esc(shortDate(version.deadline)))}${detailRow('Format', esc(version.submission_format || '—'))}${detailRow('Method', esc(version.submission_method || 'Not specified'))}</div>
             ${button('Acknowledge this update', 'acknowledge-notification', { icon: 'check', attrs: `data-id="${esc(notificationId)}"` })}</aside></div>`;
 }
 

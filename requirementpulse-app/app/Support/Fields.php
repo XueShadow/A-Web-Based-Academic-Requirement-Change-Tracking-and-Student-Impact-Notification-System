@@ -7,7 +7,7 @@ use Carbon\Carbon;
 /** The fields whose changes create a new requirement version. */
 final class Fields
 {
-    public const TRACKED = ['instructions', 'deadline', 'submission_format', 'submission_method'];
+    public const TRACKED = ['description', 'instructions', 'deadline', 'submission_format', 'submission_method'];
 
     /** Normalize so "same value, different formatting" is not treated as a change. */
     public static function normalize(string $field, mixed $value): ?string

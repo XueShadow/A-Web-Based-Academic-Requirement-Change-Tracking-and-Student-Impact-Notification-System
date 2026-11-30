@@ -816,7 +816,7 @@ body[data-topbar="dark"] .navbar-brand-box {
 
 #sidebar-menu .nav-label { flex: 1; }
 #sidebar-menu .nav-badge { min-width: 20px; margin-left: auto; font-size: 10px; }
-.sidebar-scroll { overflow-y: auto; }
+.sidebar-scroll { display: flex; min-height: 100%; flex-direction: column; overflow-y: auto; }
 .sidebar-bottom { padding: 0 var(--space-3-5) var(--space-5); }
 .sidebar-note { border-color: var(--border); background: linear-gradient(145deg, rgba(124, 58, 237, .13), rgba(33, 16, 68, .25)); }
 .sidebar-note span { display: block; }

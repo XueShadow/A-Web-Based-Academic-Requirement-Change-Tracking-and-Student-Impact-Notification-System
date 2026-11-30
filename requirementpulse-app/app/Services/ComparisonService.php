@@ -25,8 +25,8 @@ class ComparisonService
 
         return [
             'requirement_id' => $a->requirement_id,
-            'from' => $a->only(['version_no', 'instructions', 'deadline', 'submission_format', 'submission_method', 'change_reason', 'created_at']),
-            'to' => $b->only(['version_no', 'instructions', 'deadline', 'submission_format', 'submission_method', 'change_reason', 'created_at']),
+            'from' => $a->only(['version_no', 'description', 'instructions', 'deadline', 'submission_format', 'submission_method', 'change_reason', 'created_at']),
+            'to' => $b->only(['version_no', 'description', 'instructions', 'deadline', 'submission_format', 'submission_method', 'change_reason', 'created_at']),
             'changes' => $diff,
         ];
     }

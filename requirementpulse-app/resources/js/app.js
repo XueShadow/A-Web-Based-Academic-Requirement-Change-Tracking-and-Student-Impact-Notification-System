@@ -448,6 +448,7 @@ function buildRequirementPayload(form, editing) {
     const targets = getTargets(form, sectionId);
     const deadline = values.deadline ? `${values.deadline.replace('T', ' ')}:00` : '';
     const payload = {
+        description: values.description || null,
         instructions: values.instructions,
         deadline,
         submission_format: values.submission_format,

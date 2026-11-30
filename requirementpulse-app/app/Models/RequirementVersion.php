@@ -15,7 +15,7 @@ class RequirementVersion extends Model
 
     protected $primaryKey = 'version_id';
     protected $fillable = [
-        'requirement_id', 'edited_by', 'version_no', 'instructions', 'deadline',
+        'requirement_id', 'edited_by', 'version_no', 'description', 'instructions', 'deadline',
         'submission_format', 'submission_method', 'change_reason',
     ];
 

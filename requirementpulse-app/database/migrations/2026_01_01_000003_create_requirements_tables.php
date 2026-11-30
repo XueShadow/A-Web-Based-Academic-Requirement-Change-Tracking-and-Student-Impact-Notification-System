@@ -24,6 +24,7 @@ return new class extends Migration
             $t->foreignId('requirement_id')->constrained('requirements', 'requirement_id')->restrictOnDelete();
             $t->foreignId('edited_by')->constrained('users', 'user_id')->restrictOnDelete();
             $t->unsignedInteger('version_no');
+            $t->text('description')->nullable();
             $t->text('instructions');
             $t->dateTime('deadline');
             $t->string('submission_format', 100);

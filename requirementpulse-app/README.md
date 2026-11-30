@@ -4,7 +4,9 @@ RequirementPulse is a Laravel API with a responsive, role-aware browser interfac
 
 The interface uses the supplied Dason Bootstrap dashboard theme for its shared navigation, sign-in screen, typography, and component styling. Only the theme styles and icon fonts are included; Dason demo pages and scripts are not used.
 
-## Third-party credits
+## Credits
+
+Project owner and repository: [XueShadow](https://github.com/XueShadow).
 
 Dason is an admin dashboard template published by [Themesbrand](https://themesbrand.com/dason/). The bundled theme assets remain third-party materials and are subject to their original license terms; this project does not claim ownership of them.
 
@@ -58,3 +60,7 @@ Administrators create accounts in a Dason-styled modal dialog. The admin API gen
 ## Backend boundaries
 
 The current API does not expose self-service registration or forgotten-password recovery. Administrators can create accounts and reset passwords through **User management**. Authenticated users can change their own password from **My profile** by entering their current password; a successful change invalidates all active API tokens, so the user must sign in again. Other profile editing, report exports, individual-student targeting, and system settings are not exposed as API workflows and are not presented as functional controls.
+
+## Email configuration
+
+In-app notifications are always created for affected students. Email delivery is queued with Laravel's mail and queue systems and uses `MAIL_*` variables. The default development configuration writes mail to the Laravel log. For SMTP or another supported mail transport, set `MAIL_MAILER`, the provider-specific host/credentials, and `MAIL_FROM_*`, then configure `QUEUE_CONNECTION` to a working queue. Never commit real SMTP credentials. If a mail transport or queue is unavailable, in-app notifications remain authoritative and queue delivery can be retried by the configured queue worker.

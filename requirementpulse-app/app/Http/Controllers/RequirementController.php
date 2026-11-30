@@ -50,6 +50,7 @@ class RequirementController extends Controller
         $data = $request->validate([
             'section_id' => ['required', 'integer', 'exists:sections,section_id'],
             'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string'],
             'instructions' => ['required', 'string'],
             'deadline' => ['required', 'date'],
             'submission_format' => ['required', 'string', 'max:100'],
@@ -70,6 +71,7 @@ class RequirementController extends Controller
     public function update(Request $request, Requirement $requirement)
     {
         $data = $request->validate([
+            'description' => ['sometimes', 'nullable', 'string'],
             'instructions' => ['sometimes', 'required', 'string'],
             'deadline' => ['sometimes', 'required', 'date'],
             'submission_format' => ['sometimes', 'required', 'string', 'max:100'],

@@ -41,6 +41,7 @@ class RequirementService
                 'requirement_id' => $req->requirement_id,
                 'edited_by' => $instructor->user_id,
                 'version_no' => 1,
+                'description' => Fields::normalize('description', $data['description'] ?? null),
                 'instructions' => Fields::normalize('instructions', $data['instructions']),
                 'deadline' => Fields::normalize('deadline', $data['deadline']),
                 'submission_format' => Fields::normalize('submission_format', $data['submission_format']),
