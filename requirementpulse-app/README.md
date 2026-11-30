@@ -40,9 +40,9 @@ Run the backend and shell tests with:
 php artisan test
 ```
 
-## Demo accounts
+## Initial account
 
-The development seeder creates an administrator (`ADMIN001`), instructors (`INST001`, `INST002`), a coordinator (`COORD001`), and student/class-representative accounts (`STU001` through `STU030`). The seeded password is `password`; change demo credentials before using a non-development environment.
+The database seeder creates only the initial administrator (`ADMIN001`). The seeded password is `password`; change this credential before using the application outside a controlled development environment.
 
 ## Available workflows
 
@@ -51,7 +51,7 @@ The development seeder creates an administrator (`ADMIN001`), instructors (`INST
 - **Coordinators:** view requirements and monitor acknowledgments within their access scope.
 - **Administrators:** manage accounts and passwords, roles and access, sections and groups, and audit logs. All users can change their own password after confirming their current password.
 
-Administrators can enroll students into sections or groups using their institution IDs (for example, `STU001` or `24-00426`). Numeric internal user IDs remain accepted for API compatibility.
+Administrators can enroll students into sections or groups using their institution IDs (for example, `24-00426`). Numeric internal user IDs remain accepted for API compatibility.
 
 The interface uses the existing API and authorization rules; client-side navigation is not a security boundary. A requirement belongs to one section, so its targets cannot include a different section. Previewing affected students requires a section ID, duplicate targets are deduplicated, and comparison version query parameters are validated by the API.
 
