@@ -20,8 +20,6 @@ if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
     echo "WARNING: SQLite writes are enabled, but container storage is ephemeral; data may be lost when this container is replaced or restarted." >&2
 fi
 
-php artisan config:clear
-
 sed -i "s/^Listen [0-9][0-9]*$/Listen $port/" /etc/apache2/ports.conf
 sed -i "s/<VirtualHost \*:[0-9][0-9]*>/<VirtualHost *:$port>/" /etc/apache2/sites-available/000-default.conf
 
