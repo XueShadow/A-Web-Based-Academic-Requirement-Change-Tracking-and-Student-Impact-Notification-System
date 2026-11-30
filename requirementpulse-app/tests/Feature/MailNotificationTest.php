@@ -6,6 +6,7 @@ use App\Mail\RequirementTestMail;
 use App\Mail\RequirementUpdateMail;
 use App\Models\RequirementNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\Sanctum;
 use Tests\Support\MakesFixtures;
@@ -82,6 +83,57 @@ class MailNotificationTest extends TestCase
 
         Mail::to('recipient@example.test')->send(new RequirementTestMail());
 
+        Mail::assertSent(RequirementTestMail::class, 1);
+    }
+
+    public function test_mail_test_command_rejects_log_mailer(): void
+    {
+        config()->set('mail.default', 'log');
+
+        $exitCode = Artisan::call('mail:test', ['recipient' => 'recipient@example.test']);
+
+        $this->assertSame(1, $exitCode);
+        $this->assertStringContainsString('is not SMTP', Artisan::output());
+    }
+
+    public function test_mail_test_command_rejects_missing_smtp_configuration(): void
+    {
+        config()->set('mail.default', 'smtp');
+        config()->set('mail.mailers.smtp.host', '');
+        config()->set('mail.mailers.smtp.port', null);
+        config()->set('mail.mailers.smtp.username', '');
+        config()->set('mail.mailers.smtp.password', '');
+        config()->set('mail.from.address', '');
+
+        $exitCode = Artisan::call('mail:test', ['recipient' => 'recipient@example.test']);
+
+        $this->assertSame(1, $exitCode);
+        $this->assertStringContainsString('Missing or invalid', Artisan::output());
+        $this->assertStringNotContainsString('SMTP test email sent successfully', Artisan::output());
+    }
+
+    public function test_mail_test_command_validates_recipient(): void
+    {
+        $exitCode = Artisan::call('mail:test', ['recipient' => 'not-an-email']);
+
+        $this->assertSame(2, $exitCode);
+        $this->assertStringContainsString('recipient address is invalid', Artisan::output());
+    }
+
+    public function test_mail_test_command_reports_success_when_smtp_sends(): void
+    {
+        Mail::fake();
+        config()->set('mail.default', 'smtp');
+        config()->set('mail.mailers.smtp.host', 'smtp.gmail.com');
+        config()->set('mail.mailers.smtp.port', 465);
+        config()->set('mail.mailers.smtp.username', 'sender@example.test');
+        config()->set('mail.mailers.smtp.password', 'configured-secret');
+        config()->set('mail.from.address', 'sender@example.test');
+
+        $exitCode = Artisan::call('mail:test', ['recipient' => 'recipient@example.test']);
+
+        $this->assertSame(0, $exitCode);
+        $this->assertStringContainsString('SMTP test email sent successfully', Artisan::output());
         Mail::assertSent(RequirementTestMail::class, 1);
     }
 }

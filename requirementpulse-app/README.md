@@ -90,7 +90,6 @@ From the Laravel application directory:
 
 ```powershell
 php artisan config:clear
-php artisan config:show mail
 php artisan mail:test your-address@gmail.com
 php artisan queue:work database --tries=3 --timeout=120
 ```
@@ -102,6 +101,7 @@ php artisan migrate
 ```
 
 The test command validates the recipient and SMTP environment variables, sends a test Mailable, and reports success or failure without displaying credentials. Automated email tests use `Mail::fake()` and do not require Gmail access.
+The command refuses to claim SMTP success when `MAIL_MAILER=log`, `array`, or another non-SMTP mailer is configured.
 
 ### Queue operations
 

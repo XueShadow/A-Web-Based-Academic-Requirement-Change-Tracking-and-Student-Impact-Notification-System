@@ -39,7 +39,15 @@ class NotificationService
         $sentAddresses = [];
         foreach ($students as $affected) {
             $email = trim((string) $affected->student?->email);
-            if (! filter_var($email, FILTER_VALIDATE_EMAIL) || isset($sentAddresses[strtolower($email)])) {
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                Log::warning('RequirementPulse skipped an invalid affected-student email address.', [
+                    'requirement_id' => $version->requirement_id,
+                    'version_id' => $version->version_id,
+                    'affected_id' => $affected->affected_id,
+                ]);
+                continue;
+            }
+            if (isset($sentAddresses[strtolower($email)])) {
                 continue;
             }
             $sentAddresses[strtolower($email)] = true;

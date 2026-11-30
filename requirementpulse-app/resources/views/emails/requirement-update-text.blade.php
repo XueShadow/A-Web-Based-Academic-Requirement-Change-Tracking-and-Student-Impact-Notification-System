@@ -3,7 +3,7 @@ Academic requirement update
 
 {{ $version->requirement->title }}
 Version {{ $version->version_no }}
-Published or updated by {{ $version->editor->full_name }}
+Published or updated by {{ $version->editor?->full_name ?? 'Requirement instructor' }}
 
 @if ($version->description)
 Description:
@@ -24,6 +24,6 @@ Affected section/group: {{ implode(', ', $targetLabels) }}
 
 Please review this update and acknowledge it in RequirementPulse.
 
-View requirement: {{ url('/#/requirements/' . $version->requirement_id) }}
+View requirement: {{ rtrim((string) config('app.url'), '/') }}/#/requirements/{{ $version->requirement_id }}
 
 RequirementPulse · Every Change. Every Update. Everyone Informed.

@@ -17,7 +17,7 @@
             <td style="padding:28px;">
                 <div style="display:inline-block;margin-bottom:12px;padding:6px 10px;border-radius:999px;background:#7C3AED;color:#FFFFFF;font-size:12px;font-weight:700;">VERSION {{ $version->version_no }}</div>
                 <h1 style="margin:0 0 12px;color:#F8FAFC;font-size:26px;line-height:1.25;">{{ $version->requirement->title }}</h1>
-                <p style="margin:0 0 20px;color:#A1A1AA;line-height:1.6;">Published or updated by <strong style="color:#F8FAFC;">{{ $version->editor->full_name }}</strong>.</p>
+                <p style="margin:0 0 20px;color:#A1A1AA;line-height:1.6;">Published or updated by <strong style="color:#F8FAFC;">{{ $version->editor?->full_name ?? 'Requirement instructor' }}</strong>.</p>
                 @if ($version->description)
                     <p style="color:#F8FAFC;line-height:1.6;"><strong>Description:</strong><br>{{ $version->description }}</p>
                 @endif
@@ -34,7 +34,7 @@
                     @endif
                 </table>
                 <p style="color:#F8FAFC;line-height:1.6;"><strong>Please review this update and acknowledge it in RequirementPulse.</strong></p>
-                <p style="margin-top:22px;"><a href="{{ url('/#/requirements/' . $version->requirement_id) }}" style="display:inline-block;padding:14px 18px;border-radius:10px;background:#7C3AED;color:#FFFFFF;text-decoration:none;font-weight:700;">View Requirement</a></p>
+                <p style="margin-top:22px;"><a href="{{ rtrim((string) config('app.url'), '/') }}/#/requirements/{{ $version->requirement_id }}" style="display:inline-block;padding:14px 18px;border-radius:10px;background:#7C3AED;color:#FFFFFF;text-decoration:none;font-weight:700;">View Requirement</a></p>
             </td>
         </tr>
         <tr>
