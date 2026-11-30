@@ -4,6 +4,7 @@ Academic requirement update
 {{ $snapshot['title'] }}
 Version {{ $snapshot['version_no'] }}
 {{ $snapshot['version_no'] === 1 ? 'Published' : 'Published or updated' }} by {{ $snapshot['instructor'] }}
+{{ $snapshot['version_no'] === 1 ? 'Published' : 'Modified' }}: {{ $snapshot['changed_at'] }}
 
 @if ($snapshot['description'])
 Description:

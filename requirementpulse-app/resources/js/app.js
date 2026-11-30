@@ -433,6 +433,10 @@ function getTargets(form, sectionId) {
     const id = Number(sectionId);
     if (!Number.isInteger(id) || id < 1) throw new Error('Enter a valid section ID.');
     const groupMode = form.elements.target_mode?.value === 'group';
+    const individualMode = form.elements.target_mode?.value === 'individual';
+    if (individualMode) {
+        return [{ section_id: id, student_ids: parseStudentIdentifiers(form.elements.student_ids?.value) }];
+    }
     if (!groupMode) return [{ section_id: id, group_id: null }];
     const rawIds = String(form.elements.group_ids?.value || '').split(/[,;\s]+/).filter(Boolean);
     const groupIds = rawIds.map(Number);
@@ -840,9 +844,15 @@ root.addEventListener('hidden.bs.modal', (event) => {
 root.addEventListener('change', (event) => {
     if (event.target.name === 'target_mode') {
         const groupField = root.querySelector('#group-id-field');
-        groupField?.classList.toggle('hidden', event.target.value !== 'group');
+        const studentField = root.querySelector('#individual-student-field');
+        const groupSelected = event.target.value === 'group';
+        const individualSelected = event.target.value === 'individual';
+        groupField?.classList.toggle('hidden', !groupSelected);
+        studentField?.classList.toggle('hidden', !individualSelected);
         const groupInput = groupField?.querySelector('[name="group_ids"]');
-        if (groupInput) groupInput.required = event.target.value === 'group';
+        const studentInput = studentField?.querySelector('[name="student_ids"]');
+        if (groupInput) groupInput.required = groupSelected;
+        if (studentInput) studentInput.required = individualSelected;
     }
 });
 

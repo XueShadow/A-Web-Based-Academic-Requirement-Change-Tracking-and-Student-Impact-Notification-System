@@ -14,8 +14,7 @@ use Illuminate\Validation\ValidationException;
 /** Algorithm E: expand chosen sections/groups into individual students. */
 class AffectedStudentService
 {
-    /**
-     * @param  array<int, array{section_id:int, group_id?:int|null}>  $targets
+    /** @param array<int, array{section_id:int, group_id?:int|null, student_ids?:array<int,string>}> $targets
      * @return Collection<int, User> unique, active students
      */
     public function resolve(User $instructor, array $targets, int $requirementSectionId): Collection
@@ -33,7 +32,33 @@ class AffectedStudentService
                 throw ValidationException::withMessages(["targets.$i.section_id" => 'Section not found or not yours.']);
             }
 
-            if (! empty($t['group_id'])) {
+            $studentIds = array_values(array_unique(array_map(
+                fn ($id) => mb_strtolower(trim((string) $id)),
+                $t['student_ids'] ?? [],
+            )));
+            if (! empty($t['group_id']) && $studentIds) {
+                throw ValidationException::withMessages(["targets.$i" => 'Choose a group or individual students, not both.']);
+            }
+
+            if ($studentIds) {
+                $eligibleStudents = $section->students()
+                    ->where('users.is_active', true)
+                    ->whereIn('users.role', [User::STUDENT, User::CLASS_REP])
+                    ->get(['users.user_id', 'users.id_number'])
+                    ->keyBy(fn (User $student) => mb_strtolower($student->id_number));
+                $missing = collect($studentIds)
+                    ->filter(fn ($id) => ! $eligibleStudents->has(mb_strtolower($id)));
+
+                if ($missing->isNotEmpty()) {
+                    throw ValidationException::withMessages([
+                        "targets.$i.student_ids" => 'Every selected student must be active and enrolled in this section.',
+                    ]);
+                }
+
+                $ids = $ids->merge(
+                    collect($studentIds)->map(fn ($id) => $eligibleStudents->get($id)->user_id),
+                );
+            } elseif (! empty($t['group_id'])) {
                 $group = Group::where('group_id', $t['group_id'])->where('section_id', $section->section_id)->first();
                 if (! $group) {
                     throw ValidationException::withMessages(["targets.$i.group_id" => 'Group does not belong to that section.']);
@@ -48,13 +73,31 @@ class AffectedStudentService
         return User::whereIn('user_id', $ids->unique()->values())
             ->where('is_active', true)
             ->orderBy('full_name')
-            ->get(['user_id', 'id_number', 'full_name', 'email']);
+            ->get(['user_id', 'id_number', 'full_name']);
     }
 
     /** Save the instructor's selection and the resulting students for a version. */
     public function persist(RequirementVersion $version, array $targets, Collection $students): void
     {
+        $studentsById = $students->keyBy(fn (User $student) => mb_strtolower($student->id_number));
+
         foreach ($this->deduplicateTargets($targets) as $t) {
+            $studentIds = $t['student_ids'] ?? [];
+            if ($studentIds) {
+                foreach ($studentIds as $studentId) {
+                    $student = $studentsById->get(mb_strtolower(trim($studentId)));
+                    if ($student) {
+                        AffectedTarget::create([
+                            'version_id' => $version->version_id,
+                            'section_id' => $t['section_id'],
+                            'student_id' => $student->user_id,
+                        ]);
+                    }
+                }
+
+                continue;
+            }
+
             AffectedTarget::create([
                 'version_id' => $version->version_id,
                 'section_id' => $t['section_id'],
@@ -74,9 +117,8 @@ class AffectedStudentService
         }
     }
 
-    /**
-     * @param  array<int, array{section_id:int, group_id?:int|null}>  $targets
-     * @return array<int, array{section_id:int, group_id?:int|null}>
+    /** @param array<int, array{section_id:int, group_id?:int|null, student_ids?:array<int,string>}> $targets
+     * @return array<int, array{section_id:int, group_id?:int|null, student_ids?:array<int,string>}>
      */
     private function deduplicateTargets(array $targets): array
     {
@@ -84,7 +126,19 @@ class AffectedStudentService
 
         foreach ($targets as $target) {
             $groupId = $target['group_id'] ?? null;
-            $key = serialize([(int) $target['section_id'], $groupId === null ? null : (int) $groupId]);
+            $studentIds = array_values(array_unique(array_map(
+                fn ($id) => mb_strtolower(trim((string) $id)),
+                $target['student_ids'] ?? [],
+            )));
+            sort($studentIds);
+            if ($studentIds) {
+                $target['student_ids'] = $studentIds;
+            }
+            $key = serialize([
+                (int) $target['section_id'],
+                $groupId === null ? null : (int) $groupId,
+                $studentIds,
+            ]);
             $unique[$key] ??= $target;
         }
 

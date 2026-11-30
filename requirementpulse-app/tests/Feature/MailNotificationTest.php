@@ -4,12 +4,13 @@ namespace Tests\Feature;
 
 use App\Mail\RequirementTestMail;
 use App\Mail\RequirementUpdateMail;
-use App\Models\User;
 use App\Models\RequirementNotification;
+use App\Models\RequirementVersion;
+use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\Sanctum;
 use Tests\Support\MakesFixtures;
 use Tests\TestCase;
@@ -53,6 +54,27 @@ class MailNotificationTest extends TestCase
         Mail::assertQueued(RequirementUpdateMail::class, 3);
     }
 
+    public function test_individual_student_target_queues_email_only_for_that_student(): void
+    {
+        Mail::fake();
+
+        $instructor = $this->makeUser('instructor');
+        [$section, $students] = $this->makeSection($instructor, 3);
+        $selectedStudent = $students->first();
+        Sanctum::actingAs($instructor);
+
+        $this->postJson('/api/requirements', $this->requirementPayload($section, [
+            'targets' => [[
+                'section_id' => $section->section_id,
+                'student_ids' => [$selectedStudent->id_number],
+            ]],
+        ]))->assertCreated()->assertJsonPath('affected_total', 1);
+
+        Mail::assertQueued(RequirementUpdateMail::class, 1);
+        Mail::assertQueued(RequirementUpdateMail::class, fn (RequirementUpdateMail $mail) => $mail->hasTo($selectedStudent->email));
+        Mail::assertNotQueued(RequirementUpdateMail::class, fn (RequirementUpdateMail $mail) => $mail->hasTo($students->last()->email));
+    }
+
     public function test_requirement_update_email_contains_version_and_change_details(): void
     {
         Mail::fake();
@@ -76,8 +98,7 @@ class MailNotificationTest extends TestCase
             return $mail->version->requirement_id === $requirementId
                 && $mail->version->version_no === 2
                 && $mail->version->change_reason === 'Clarified instructions'
-                && collect($mail->changes)->contains(fn (array $change) =>
-                    $change['field'] === 'Instructions'
+                && collect($mail->changes)->contains(fn (array $change) => $change['field'] === 'Instructions'
                     && $change['previous'] === 'Write a 3-page case study.'
                     && $change['updated'] === 'Submit a revised report.');
         });
@@ -87,7 +108,7 @@ class MailNotificationTest extends TestCase
     {
         Mail::fake();
 
-        Mail::to('recipient@example.test')->send(new RequirementTestMail());
+        Mail::to('recipient@example.test')->send(new RequirementTestMail);
 
         Mail::assertSent(RequirementTestMail::class, 1);
     }
@@ -238,7 +259,7 @@ class MailNotificationTest extends TestCase
             'targets' => [['section_id' => $section->section_id]],
         ])->assertCreated();
 
-        $version = \App\Models\RequirementVersion::where('requirement_id', $requirementId)
+        $version = RequirementVersion::where('requirement_id', $requirementId)
             ->where('version_no', 2)
             ->firstOrFail();
         config()->set('app.url', 'https://portal.example.test');
@@ -249,6 +270,7 @@ class MailNotificationTest extends TestCase
         $this->assertStringContainsString('Actual changes', $html);
         $this->assertStringContainsString('Write a 3-page case study.', $html);
         $this->assertStringContainsString('Submit a revised report.', $html);
+        $this->assertStringContainsString($version->created_at->format('F j, Y at g:i A'), $html);
         $this->assertStringContainsString("https://portal.example.test/#/requirements/{$requirementId}", $html);
     }
 

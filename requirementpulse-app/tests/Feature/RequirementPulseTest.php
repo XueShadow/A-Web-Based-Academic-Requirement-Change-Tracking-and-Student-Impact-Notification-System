@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Acknowledgment;
 use App\Models\AffectedTarget;
+use App\Models\AffectedUser;
 use App\Models\Requirement;
 use App\Models\RequirementNotification;
 use App\Models\RequirementVersion;
@@ -19,7 +20,7 @@ use Tests\TestCase;
 
 class RequirementPulseTest extends TestCase
 {
-    use RefreshDatabase, MakesFixtures;
+    use MakesFixtures, RefreshDatabase;
 
     // ---------- Algorithm A: authentication ----------
 
@@ -127,6 +128,21 @@ class RequirementPulseTest extends TestCase
         $this->assertSame(1, User::where('id_number', $firstId)->count());
     }
 
+    public function test_only_administrators_can_access_user_management_api(): void
+    {
+        foreach (User::ROLES as $role) {
+            $user = $this->makeUser($role);
+            Sanctum::actingAs($user);
+
+            $response = $this->getJson('/api/admin/users');
+            if ($role === User::ADMIN) {
+                $response->assertOk();
+            } else {
+                $response->assertForbidden();
+            }
+        }
+    }
+
     public function test_students_can_be_added_to_sections_and_groups_by_institution_id(): void
     {
         $admin = $this->makeUser(User::ADMIN);
@@ -135,7 +151,7 @@ class RequirementPulseTest extends TestCase
         $legacyStudent = $this->makeUser(User::STUDENT);
         $section = Section::create([
             'instructor_id' => $instructor->user_id,
-            'section_code' => 'S' . uniqid(),
+            'section_code' => 'S'.uniqid(),
             'subject_title' => 'Test Subject',
             'term' => 'T1',
         ]);
@@ -171,7 +187,7 @@ class RequirementPulseTest extends TestCase
         $instructor = $this->makeUser(User::INSTRUCTOR);
         $section = Section::create([
             'instructor_id' => $instructor->user_id,
-            'section_code' => 'S' . uniqid(),
+            'section_code' => 'S'.uniqid(),
             'subject_title' => 'Test Subject',
             'term' => 'T1',
         ]);
@@ -207,7 +223,7 @@ class RequirementPulseTest extends TestCase
             'deadline' => '2026-12-18 17:00:00', 'reason' => 'Class suspension',
             'targets' => [['section_id' => $section->section_id]],
         ])->assertCreated()->assertJsonPath('version.version_no', 2)
-          ->assertJsonPath('version.changes.0.field_name', 'deadline');
+            ->assertJsonPath('version.changes.0.field_name', 'deadline');
 
         $v1 = RequirementVersion::where('requirement_id', $id)->where('version_no', 1)->first();
         $this->assertSame('2026-12-15 17:00:00', $v1->deadline->format('Y-m-d H:i:s'));
@@ -349,6 +365,69 @@ class RequirementPulseTest extends TestCase
         $this->assertSame(1, AffectedTarget::count());
     }
 
+    public function test_individual_student_target_only_resolves_an_active_section_member(): void
+    {
+        $instructor = $this->makeUser(User::INSTRUCTOR);
+        [$section, $students] = $this->makeSection($instructor, 3);
+        $selectedStudent = $students->first();
+        $inactiveStudent = $this->makeUser(User::STUDENT, ['is_active' => false]);
+        $section->students()->attach($inactiveStudent->user_id);
+        Sanctum::actingAs($instructor);
+        $target = ['section_id' => $section->section_id, 'student_ids' => [strtolower($selectedStudent->id_number)]];
+
+        $this->postJson('/api/affected-preview', [
+            'section_id' => $section->section_id,
+            'targets' => [[
+                'section_id' => $section->section_id,
+                'student_ids' => [$inactiveStudent->id_number],
+            ]],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('targets.0.student_ids');
+
+        $this->postJson('/api/affected-preview', [
+            'section_id' => $section->section_id,
+            'targets' => [$target],
+        ])->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('students.0.user_id', $selectedStudent->user_id)
+            ->assertJsonMissingPath('students.0.email');
+
+        $requirementId = $this->postJson('/api/requirements', $this->requirementPayload($section, [
+            'targets' => [$target],
+        ]))->assertCreated()
+            ->assertJsonPath('affected_total', 1)
+            ->json('requirement.requirement_id');
+
+        $version = RequirementVersion::where('requirement_id', $requirementId)->firstOrFail();
+        $this->assertDatabaseHas('affected_targets', [
+            'version_id' => $version->version_id,
+            'section_id' => $section->section_id,
+            'group_id' => null,
+            'student_id' => $selectedStudent->user_id,
+        ]);
+        $this->assertDatabaseCount('affected_users', 1);
+        $this->assertDatabaseCount('notifications', 1);
+    }
+
+    public function test_individual_target_rejects_a_student_from_another_section(): void
+    {
+        $instructor = $this->makeUser(User::INSTRUCTOR);
+        [$section] = $this->makeSection($instructor, 1);
+        [, $otherStudents] = $this->makeSection($this->makeUser(User::INSTRUCTOR), 1);
+        Sanctum::actingAs($instructor);
+
+        $this->postJson('/api/requirements', $this->requirementPayload($section, [
+            'targets' => [[
+                'section_id' => $section->section_id,
+                'student_ids' => [$otherStudents->first()->id_number],
+            ]],
+        ]))->assertUnprocessable()
+            ->assertJsonValidationErrors('targets.0.student_ids');
+
+        $this->assertSame(0, Requirement::count());
+        $this->assertSame(0, AffectedUser::count());
+    }
+
     public function test_compare_rejects_invalid_versions(): void
     {
         $inst = $this->makeUser('instructor');
@@ -376,6 +455,69 @@ class RequirementPulseTest extends TestCase
         $this->postJson("/api/notifications/$nid/acknowledge")->assertOk()->assertJsonPath('status', 'acknowledged');
         $this->postJson("/api/notifications/$nid/acknowledge")->assertOk()->assertJsonPath('status', 'already_acknowledged');
         $this->assertSame(1, Acknowledgment::count());
+    }
+
+    public function test_acknowledging_an_older_version_does_not_acknowledge_a_newer_version(): void
+    {
+        $instructor = $this->makeUser(User::INSTRUCTOR);
+        [$section, $students] = $this->makeSection($instructor, 1);
+        Sanctum::actingAs($instructor);
+        $requirementId = $this->postJson('/api/requirements', $this->requirementPayload($section))
+            ->assertCreated()
+            ->json('requirement.requirement_id');
+
+        $student = $students->first();
+        Sanctum::actingAs($student);
+        $versionOneNoticeId = $this->getJson('/api/notifications')
+            ->assertOk()
+            ->json('0.notification_id');
+        $this->postJson("/api/notifications/{$versionOneNoticeId}/acknowledge")
+            ->assertOk()
+            ->assertJsonPath('status', 'acknowledged');
+
+        Sanctum::actingAs($instructor);
+        $this->putJson("/api/requirements/{$requirementId}", [
+            'instructions' => 'Submit the revised report.',
+            'reason' => 'Updated instructions',
+            'targets' => [['section_id' => $section->section_id]],
+        ])->assertCreated()->assertJsonPath('version.version_no', 2);
+
+        Sanctum::actingAs($student);
+        $this->getJson('/api/requirements')
+            ->assertOk()
+            ->assertJsonPath('0.current_version.version_no', 2)
+            ->assertJsonPath('0.my_status', 'needs_acknowledgment');
+        $this->assertSame(1, Acknowledgment::count());
+    }
+
+    public function test_opening_notifications_returns_the_exact_version_and_comparison(): void
+    {
+        $instructor = $this->makeUser(User::INSTRUCTOR);
+        [$section, $students] = $this->makeSection($instructor, 1);
+        Sanctum::actingAs($instructor);
+        $requirementId = $this->postJson('/api/requirements', $this->requirementPayload($section))
+            ->assertCreated()
+            ->json('requirement.requirement_id');
+        $this->putJson("/api/requirements/{$requirementId}", [
+            'instructions' => 'Submit the revised report.',
+            'reason' => 'Updated instructions',
+            'targets' => [['section_id' => $section->section_id]],
+        ])->assertCreated();
+
+        Sanctum::actingAs($students->first());
+        $notifications = collect($this->getJson('/api/notifications')->assertOk()->json());
+        $versionOne = $notifications->firstWhere('version_no', 1);
+        $versionTwo = $notifications->firstWhere('version_no', 2);
+
+        $this->postJson("/api/notifications/{$versionOne['notification_id']}/open")
+            ->assertOk()
+            ->assertJsonPath('version.version_no', 1)
+            ->assertJsonPath('comparison', null);
+        $this->postJson("/api/notifications/{$versionTwo['notification_id']}/open")
+            ->assertOk()
+            ->assertJsonPath('version.version_no', 2)
+            ->assertJsonPath('comparison.changes.0.from', 'Write a 3-page case study.')
+            ->assertJsonPath('comparison.changes.0.to', 'Submit the revised report.');
     }
 
     public function test_student_cannot_acknowledge_someone_elses_notice(): void
@@ -446,5 +588,10 @@ class RequirementPulseTest extends TestCase
         Sanctum::actingAs($rep);
         $this->getJson("/api/requirements/$id/versions/1/acknowledgments")->assertOk()->assertJsonPath('total', 3);
         $this->postJson('/api/requirements', $this->requirementPayload($section))->assertStatus(403);
+
+        $this->getJson("/api/requirements/$id/versions/1/acknowledgments")
+            ->assertOk()
+            ->assertJsonMissingPath('students.0.user_id')
+            ->assertJsonMissingPath('students.0.id_number');
     }
 }

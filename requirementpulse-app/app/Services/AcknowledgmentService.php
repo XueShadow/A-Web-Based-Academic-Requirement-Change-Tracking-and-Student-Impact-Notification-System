@@ -91,6 +91,7 @@ class AcknowledgmentService
             'acknowledged' => $done,
             default => $rows,
         };
+        $includeIdentifiers = ! $viewer->hasRole(User::CLASS_REP);
 
         return [
             'requirement_id' => $req->requirement_id,
@@ -98,13 +99,19 @@ class AcknowledgmentService
             'total' => $rows->count(),
             'acknowledged' => $done->count(),
             'pending' => $rows->count() - $done->count(),
-            'students' => $list->map(fn ($r) => [
-                'user_id' => $r->student->user_id,
-                'id_number' => $r->student->id_number,
-                'full_name' => $r->student->full_name,
-                'status' => $r->acknowledgment ? 'acknowledged' : 'pending',
-                'acknowledged_at' => $r->acknowledgment?->acknowledged_at,
-            ])->values(),
+            'students' => $list->map(function ($row) use ($includeIdentifiers) {
+                $student = [
+                    'full_name' => $row->student->full_name,
+                    'status' => $row->acknowledgment ? 'acknowledged' : 'pending',
+                    'acknowledged_at' => $row->acknowledgment?->acknowledged_at,
+                ];
+                if ($includeIdentifiers) {
+                    $student['user_id'] = $row->student->user_id;
+                    $student['id_number'] = $row->student->id_number;
+                }
+
+                return $student;
+            })->values(),
         ];
     }
 }

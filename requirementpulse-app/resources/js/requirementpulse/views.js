@@ -318,8 +318,9 @@ export function renderRequirementForm(user, requirements, requirement = null) {
             <section class="form-section">
                 ${formSectionHeading('Affected students', 'Choose who should receive this requirement update.', 'users')}
                 <div class="form-grid">
-                <div class="field"><label for="target-group-mode">Affected students</label><select class="select" id="target-group-mode" name="target_mode"><option value="section">Entire section</option><option value="group">Selected groups</option></select></div>
-                <div class="field hidden" id="group-id-field"><label for="target-groups">Group IDs</label><input class="input" id="target-groups" name="group_ids" inputmode="numeric" placeholder="e.g. 2, 3"><span class="field-hint">Enter one or more group IDs in this section. Individual student targeting is not available in the backend.</span></div>
+                <div class="field"><label for="target-group-mode">Affected students</label><select class="select" id="target-group-mode" name="target_mode"><option value="section">Entire section</option><option value="group">Selected groups</option><option value="individual">Individual students</option></select></div>
+                <div class="field hidden" id="group-id-field"><label for="target-groups">Group IDs</label><input class="input" id="target-groups" name="group_ids" inputmode="numeric" placeholder="e.g. 2, 3"><span class="field-hint">Enter one or more group IDs in this section.</span></div>
+                <div class="field hidden" id="individual-student-field"><label for="target-student-ids">Student institution IDs</label><input class="input" id="target-student-ids" name="student_ids" placeholder="e.g. 24-00426, STU001"><span class="field-hint">Enter active student IDs already enrolled in this section, separated by commas.</span></div>
                 </div>
             </section>
             <div class="form-card-footer">
@@ -445,7 +446,7 @@ export function renderNotificationDetail(result, notificationId) {
         : `<div class="form-note">${comparison ? 'No tracked field differences were returned for this version.' : 'This is the original publication. Review the current requirement details below.'}</div>`;
     return `${pageHeading('Notification detail', `Version ${esc(version.version_no || '')}`, 'The backend marked this notification as read when it was opened.', button('Back to notifications', 'navigate', { style: 'quiet', attrs: 'data-href="#/notifications"' }))}
         <div class="detail-grid"><section class="glass-card card stack-gap"><div class="card-header"><div><h2>What changed</h2><p>${esc(version.change_reason || 'Original publication')}</p></div>${badge(`v${version.version_no || 1}`, 'success')}</div>${content}</section>
-        <aside class="glass-card card stack-gap"><div class="card-header"><div><h2>Current version</h2><p>Requirement details from the API</p></div>${icon('file', 17)}</div>
+        <aside class="glass-card card stack-gap"><div class="card-header"><div><h2>This version</h2><p>Requirement details from the notification</p></div>${icon('file', 17)}</div>
             <div class="detail-list">${detailRow('Description', esc(version.description || 'Not specified'), 'prose')}${detailRow('Instructions', esc(version.instructions || '—'), 'prose')}${detailRow('Deadline', esc(shortDate(version.deadline)))}${detailRow('Format', esc(version.submission_format || '—'))}${detailRow('Method', esc(version.submission_method || 'Not specified'))}</div>
             ${button('Acknowledge this update', 'acknowledge-notification', { icon: 'check', attrs: `data-id="${esc(notificationId)}"` })}</aside></div>`;
 }
@@ -454,7 +455,7 @@ export function renderMonitoring(requirements, selectedRequirement, versions, su
     const selectedId = selectedRequirement?.requirement_id || '';
     const reqOptions = requirements.map((req) => `<option value="${esc(req.requirement_id)}" ${String(req.requirement_id) === String(selectedId) ? 'selected' : ''}>${esc(req.title)} · ${esc(req.section?.section_code || '')}</option>`).join('');
     const versionOptions = versions.map((item) => `<option value="${esc(item.version_no)}" ${Number(item.version_no) === Number(selectedVersion) ? 'selected' : ''}>Version ${esc(item.version_no)}</option>`).join('');
-    const students = (summary?.students || []).map((student) => `<tr><td><span class="table-primary">${esc(student.full_name)}</span><div class="table-secondary">${esc(student.id_number)}</div></td><td>${statusBadge(student.status)}</td><td>${esc(shortDate(student.acknowledged_at))}</td></tr>`).join('');
+    const students = (summary?.students || []).map((student) => `<tr><td><span class="table-primary">${esc(student.full_name)}</span>${student.id_number ? `<div class="table-secondary">${esc(student.id_number)}</div>` : ''}</td><td>${statusBadge(student.status)}</td><td>${esc(shortDate(student.acknowledged_at))}</td></tr>`).join('');
     const body = summary
         ? `<div class="monitor-stats"><div class="monitor-stat"><span>Affected students</span><strong>${esc(summary.total)}</strong></div><div class="monitor-stat"><span>Acknowledged</span><strong>${esc(summary.acknowledged)}</strong><div class="progress-track"><div class="progress-bar" style="width:${summary.total ? Math.round(summary.acknowledged / summary.total * 100) : 0}%"></div></div></div><div class="monitor-stat"><span>Pending</span><strong>${esc(summary.pending)}</strong></div></div>
             <div class="table-wrap"><table><thead><tr><th>Student</th><th>Status</th><th>Acknowledged at</th></tr></thead><tbody>${students || '<tr><td colspan="3">No affected students for this version.</td></tr>'}</tbody></table></div>`

@@ -20,8 +20,10 @@ class RequirementController extends Controller
     ) {}
 
     private const TARGET_RULES = [
-        'targets.*.section_id' => ['required', 'integer'],
-        'targets.*.group_id' => ['nullable', 'integer'],
+        'targets.*.section_id' => ['required', 'integer', 'min:1'],
+        'targets.*.group_id' => ['nullable', 'integer', 'min:1'],
+        'targets.*.student_ids' => ['sometimes', 'array', 'min:1'],
+        'targets.*.student_ids.*' => ['required', 'string', 'max:30', 'distinct:ignore_case'],
     ];
 
     public function index(Request $request)

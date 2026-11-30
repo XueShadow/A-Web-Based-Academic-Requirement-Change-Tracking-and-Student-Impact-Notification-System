@@ -57,10 +57,10 @@ Use a password of at least 12 characters. It is hashed by Laravel and must never
 
 - **Students and class representatives:** view scoped requirements and version history, receive notifications, acknowledge updates, and change their password from their profile.
 - **Instructors:** publish requirements, create versions, preview affected students, archive requirements, and monitor acknowledgments for their own sections.
-- **Coordinators:** view requirements and monitor acknowledgments within their access scope.
+- **Coordinators:** currently view requirements and acknowledgments across all sections. Department-specific scoping is not implemented because the data model has no department assignments.
 - **Administrators:** manage accounts and passwords, roles and access, sections and groups, and audit logs. All users can change their own password after confirming their current password.
 
-Administrators can enroll students into sections or groups using their institution IDs (for example, `24-00426`). Numeric internal user IDs remain accepted for API compatibility.
+Administrators can enroll students into sections or groups using their institution IDs (for example, `24-00426`). Instructors can target a whole section, selected groups, or specific active students already enrolled in the requirement's section. Numeric internal user IDs remain accepted for membership APIs.
 
 The interface uses the existing API and authorization rules; client-side navigation is not a security boundary. A requirement belongs to one section, so its targets cannot include a different section. Previewing affected students requires a section ID, duplicate targets are deduplicated, and comparison version query parameters are validated by the API.
 
@@ -68,7 +68,7 @@ Administrators create accounts in a Dason-styled modal dialog. The admin API gen
 
 ## Backend boundaries
 
-The current API does not expose self-service registration or forgotten-password recovery. Administrators can create accounts and reset passwords through **User management**. Authenticated users can change their own password from **My profile** by entering their current password; a successful change invalidates all active API tokens, so the user must sign in again. Other profile editing, report exports, individual-student targeting, and system settings are not exposed as API workflows and are not presented as functional controls.
+The current API does not expose self-service registration or forgotten-password recovery. Administrators can create accounts and reset passwords through **User management**. Authenticated users can change their own password from **My profile** by entering their current password; a successful change invalidates all active API tokens, so the user must sign in again. Other profile editing, report exports, and system settings are not exposed as API workflows and are not presented as functional controls.
 
 ## Email configuration
 

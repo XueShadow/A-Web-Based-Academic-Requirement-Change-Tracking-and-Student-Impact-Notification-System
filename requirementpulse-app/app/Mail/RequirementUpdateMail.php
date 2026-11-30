@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use App\Models\RequirementVersion;
 use App\Support\Fields;
+use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -14,9 +15,13 @@ class RequirementUpdateMail extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     public array $targetLabels;
+
     public array $snapshot;
+
     public array $changes;
+
     public int $tries = 3;
+
     public array $backoff = [60, 300];
 
     public function __construct(
@@ -31,6 +36,7 @@ class RequirementUpdateMail extends Mailable implements ShouldQueue
             'version_no' => (int) $this->version->version_no,
             'instructor' => $this->version->editor?->full_name ?? 'Requirement instructor',
             'reason' => $this->version->change_reason,
+            'changed_at' => $this->version->created_at?->format('F j, Y at g:i A') ?? 'Not available',
             'description' => $this->version->description,
             'instructions' => $this->version->instructions,
             'deadline' => $this->version->deadline?->format('Y-m-d H:i:s'),
@@ -76,7 +82,7 @@ class RequirementUpdateMail extends Mailable implements ShouldQueue
         }
         if ($field === 'deadline') {
             try {
-                return \Carbon\Carbon::parse($value)->format('F j, Y at g:i A');
+                return Carbon::parse($value)->format('F j, Y at g:i A');
             } catch (\Throwable) {
                 return (string) $value;
             }

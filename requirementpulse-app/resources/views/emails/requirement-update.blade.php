@@ -18,6 +18,7 @@
                 <div style="display:inline-block;margin-bottom:12px;padding:6px 10px;border-radius:999px;background:#7C3AED;color:#FFFFFF;font-size:12px;font-weight:700;">VERSION {{ $snapshot['version_no'] }}</div>
                 <h1 style="margin:0 0 12px;color:#F8FAFC;font-size:26px;line-height:1.25;">{{ $snapshot['title'] }}</h1>
                 <p style="margin:0 0 20px;color:#A1A1AA;line-height:1.6;">{{ $snapshot['version_no'] === 1 ? 'Published' : 'Published or updated' }} by <strong style="color:#F8FAFC;">{{ $snapshot['instructor'] }}</strong>.</p>
+                <p style="margin:0 0 20px;color:#A1A1AA;line-height:1.6;"><strong>{{ $snapshot['version_no'] === 1 ? 'Published' : 'Modified' }}:</strong> {{ $snapshot['changed_at'] }}</p>
                 @if ($snapshot['description'])
                     <p style="color:#F8FAFC;line-height:1.6;"><strong>Description:</strong><br>{{ $snapshot['description'] }}</p>
                 @endif
