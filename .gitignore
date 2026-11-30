@@ -1,0 +1,26 @@
+# Environment files: retain safe examples, ignore real/local configuration at every level.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dependencies and generated frontend/build output.
+**/node_modules/
+**/vendor/
+**/dist/
+**/build/
+**/.phpunit.result.cache
+**/public/build/
+**/public/hot
+
+# Runtime Laravel storage files; keep directory placeholders versionable.
+**/storage/logs/**
+!**/storage/logs/**/.gitignore
+**/storage/framework/cache/**
+!**/storage/framework/cache/**/.gitignore
+**/storage/framework/sessions/**
+!**/storage/framework/sessions/**/.gitignore
+**/storage/framework/views/**
+!**/storage/framework/views/**/.gitignore
