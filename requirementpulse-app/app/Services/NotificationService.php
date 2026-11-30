@@ -4,9 +4,13 @@ namespace App\Services;
 
 use App\Mail\RequirementUpdateMail;
 use App\Models\AffectedUser;
+use App\Models\Group;
 use App\Models\RequirementNotification;
 use App\Models\RequirementVersion;
+use App\Models\Section;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 /** Algorithm F: one in-system notice per affected student per version. */
 class NotificationService
@@ -27,16 +31,48 @@ class NotificationService
             RequirementNotification::insert($chunk);
         }
 
+        $targetLabels = $this->targetLabels($version);
         $students = AffectedUser::where('version_id', $version->version_id)
             ->with('student:user_id,id_number,full_name,email')
             ->get();
 
+        $sentAddresses = [];
         foreach ($students as $affected) {
-            if ($affected->student?->email) {
-                Mail::to($affected->student->email)->queue(new RequirementUpdateMail($version));
+            $email = trim((string) $affected->student?->email);
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL) || isset($sentAddresses[strtolower($email)])) {
+                continue;
+            }
+            $sentAddresses[strtolower($email)] = true;
+
+            try {
+                Mail::to($email)->queue(new RequirementUpdateMail($version, $targetLabels));
+            } catch (Throwable $exception) {
+                Log::error('RequirementPulse email dispatch failed.', [
+                    'requirement_id' => $version->requirement_id,
+                    'version_id' => $version->version_id,
+                    'version_no' => $version->version_no,
+                    'affected_id' => $affected->affected_id,
+                    'exception' => $exception::class,
+                ]);
             }
         }
 
         return count($rows);
+    }
+
+    private function targetLabels(RequirementVersion $version): array
+    {
+        $labels = [];
+        foreach ($version->targets()->get(['section_id', 'group_id']) as $target) {
+            if ($target->group_id) {
+                $group = Group::find($target->group_id);
+                $labels[] = $group ? "Group: {$group->group_name}" : "Group ID {$target->group_id}";
+            } else {
+                $section = Section::find($target->section_id);
+                $labels[] = $section ? "Section: {$section->section_code}" : "Section ID {$target->section_id}";
+            }
+        }
+
+        return array_values(array_unique($labels));
     }
 }

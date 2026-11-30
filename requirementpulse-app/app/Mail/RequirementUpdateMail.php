@@ -12,9 +12,14 @@ class RequirementUpdateMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public RequirementVersion $version)
-    {
+    public array $targetLabels;
+
+    public function __construct(
+        public RequirementVersion $version,
+        array $targetLabels = [],
+    ) {
         $this->version->loadMissing(['requirement.creator', 'editor']);
+        $this->targetLabels = array_values(array_unique(array_filter($targetLabels)));
     }
 
     public function build(): self
@@ -23,6 +28,7 @@ class RequirementUpdateMail extends Mailable implements ShouldQueue
         $versionNo = $this->version->version_no;
 
         return $this->subject("RequirementPulse: {$title} (v{$versionNo})")
-            ->view('emails.requirement-update');
+            ->view('emails.requirement-update')
+            ->text('emails.requirement-update-text');
     }
 }

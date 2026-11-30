@@ -63,4 +63,62 @@ The current API does not expose self-service registration or forgotten-password 
 
 ## Email configuration
 
-In-app notifications are always created for affected students. Email delivery is queued with Laravel's mail and queue systems and uses `MAIL_*` variables. The default development configuration writes mail to the Laravel log. For SMTP or another supported mail transport, set `MAIL_MAILER`, the provider-specific host/credentials, and `MAIL_FROM_*`, then configure `QUEUE_CONNECTION` to a working queue. Never commit real SMTP credentials. If a mail transport or queue is unavailable, in-app notifications remain authoritative and queue delivery can be retried by the configured queue worker.
+In-app notifications are always created for affected students. Email delivery is queued and uses the existing database queue configuration.
+
+### Gmail SMTP setup
+
+1. Enable Google 2-Step Verification on the Gmail account.
+2. Open the Google Account App Passwords page, select an app and device, and generate a 16-character App Password.
+3. Open `requirementpulse-app/.env` and configure:
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_SCHEME=smtps
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=465
+MAIL_USERNAME="your-address@gmail.com"
+MAIL_PASSWORD="your-app-password"
+MAIL_FROM_ADDRESS="your-address@gmail.com"
+MAIL_FROM_NAME="${APP_NAME}"
+QUEUE_CONNECTION=database
+QUEUE_FAILED_DRIVER=database-uuids
+```
+
+Use the Gmail App Password instead of the account's normal password. The `.env` file is ignored by Git and must never be committed.
+
+From the Laravel application directory:
+
+```powershell
+php artisan config:clear
+php artisan config:show mail
+php artisan mail:test your-address@gmail.com
+php artisan queue:work database --tries=3 --timeout=120
+```
+
+On the first run, a pending queue migration must be present:
+
+```powershell
+php artisan migrate
+```
+
+The test command validates the recipient and SMTP environment variables, sends a test Mailable, and reports success or failure without displaying credentials. Automated email tests use `Mail::fake()` and do not require Gmail access.
+
+### Queue operations
+
+```powershell
+php artisan queue:work database --tries=3 --timeout=120
+php artisan queue:retry all
+php artisan queue:failed
+php artisan queue:flush
+```
+
+Use `php artisan schedule:work` only if queue retries or cleanup are scheduled separately. If SMTP is temporarily unavailable, RequirementPulse preserves the in-app notification; the queued email remains eligible for queue worker retries.
+
+### Troubleshooting
+
+- `Authentication failed`: verify 2-Step Verification, use an App Password, and confirm the Gmail username.
+- `Connection refused` or `timeout`: verify port `465`, `MAIL_SCHEME=smtps`, firewall/network access, and the SMTP host.
+- `Rate limit` or `quota exceeded`: wait and retry; Gmail and Google Workspace limits vary by account.
+- `Invalid recipient`: confirm the user's account email is a valid address.
+- Queue jobs remain pending: start `php artisan queue:work database --tries=3 --timeout=120`.
+- Failed jobs remain: inspect `php artisan queue:failed`, correct the configuration, then run `php artisan queue:retry all`.
