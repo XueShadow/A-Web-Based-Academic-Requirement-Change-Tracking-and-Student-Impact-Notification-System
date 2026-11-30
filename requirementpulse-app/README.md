@@ -115,20 +115,23 @@ The command refuses to claim SMTP success when `MAIL_MAILER=log`, `array`, or an
 
 ## Container deployment
 
-There is deliberately no `render.yaml`: the guided setup uses Render's dashboard so you can select the free web-service plan and configure Neon/Resend secrets before the first deployment, without a Blueprint auto-creating services.
+Use Railway's Docker deployment for the Laravel service. This repository is a monorepo: set the Railway service's **Root Directory** to `/requirementpulse-app`. Railway will detect the `Dockerfile` in that directory; no `railway.json` or `railway.toml` is required.
 
-`Dockerfile` builds the Vite assets with Node.js 22, installs Composer production dependencies on PHP 8.3, and serves the Laravel `public/` directory with Apache. The image includes `pdo_pgsql`, `mbstring`, XML, ZIP, and OPcache. Apache listens on Render's `PORT` (defaulting to `10000`).
+`Dockerfile` builds the Vite assets with Node.js 22, installs Composer production dependencies on PHP 8.3, and serves the Laravel `public/` directory with Apache. The image includes `pdo_pgsql`, `mbstring`, XML, ZIP, and OPcache. The entrypoint binds Apache to `PORT` (default `10000`); set `PORT=10000` in Railway's service variables and target that port when enabling public networking.
 
-At startup the container runs `php artisan migrate --force`. This applies only pending migrations; the existing migrations create tables, add a nullable target column, or no-op for the MySQL-only history triggers on PostgreSQL. If both `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` are set, it runs `DatabaseSeeder`; that seeder creates an administrator only if one does not already exist. Set a unique ID, name, valid email, and a password of at least 12 characters in Render's environment settings. Never commit these values.
+At startup the container runs `php artisan migrate --force`. This applies only pending migrations; the existing migrations create tables, add a nullable target column, or no-op for the MySQL-only history triggers on PostgreSQL. If both `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` are set, it runs `DatabaseSeeder`; that seeder creates an administrator only if one does not already exist. Set a unique ID, name, valid email, and a password of at least 12 characters in Railway's service variables. Never commit these values.
 
-For a Render/Neon production environment, configure environment variables in the Render dashboard:
+When using SQLite, the container keeps the database at `database/database.sqlite` and makes it writable by Apache. Cache and sessions use files, and queues run synchronously. Railway's container filesystem is ephemeral, so SQLite data may be lost when the container is replaced or restarted; use this only for disposable testing unless you configure persistent storage.
+
+In Railway, connect the GitHub repository, set the service root directory as described above, and add production variables in the service's **Variables** tab:
 
 ```dotenv
 APP_ENV=production
 APP_DEBUG=false
-APP_KEY=<generate securely in Render>
-APP_URL=https://<your-render-service>.onrender.com
+APP_KEY=<fresh Laravel key; store only in Railway>
+APP_URL=https://<your-railway-domain>
 LOG_CHANNEL=stderr
+PORT=10000
 DB_CONNECTION=pgsql
 DB_HOST=<Neon host>
 DB_PORT=5432
@@ -137,24 +140,30 @@ DB_USERNAME=<Neon role>
 DB_PASSWORD=<Neon password>
 DB_SSLMODE=require
 SESSION_DRIVER=file
+CACHE_STORE=file
 QUEUE_CONNECTION=sync
 MAIL_MAILER=resend
-RESEND_API_KEY=<store only in Render>
+RESEND_API_KEY=<store only in Railway>
 MAIL_FROM_ADDRESS=<verified sender address>
 MAIL_FROM_NAME=RequirementPulse
 ```
 
-`resend/resend-php` is the Laravel 12-compatible Resend transport dependency. Local Gmail SMTP remains available by setting `MAIL_MAILER=smtp` and the Gmail SMTP variables described above. Resend must be configured with a sender identity/domain that it permits.
+Add `RESEND_API_KEY` and `MAIL_FROM_ADDRESS` only after configuring a sender identity/domain permitted by Resend. Keep all secrets in Railway's Variables tab; do not import or commit the local `.env` file. Railway can suggest variables from repository `.env` files, but this project's `.env` contains local configuration and must not be used as a production import source.
 
-Render Free has no free background worker, so `QUEUE_CONNECTION=sync` processes queued mail synchronously after the database transaction commits. This preserves after-commit behavior and in-app notices, but email API latency can slow the publishing request; failed email delivery is logged and requires follow-up. A paid/dedicated queue worker can be adopted later without changing notification recipient logic.
+`resend/resend-php` is the Laravel 12-compatible Resend transport dependency. Local Gmail SMTP remains available by setting `MAIL_MAILER=smtp` and the Gmail SMTP variables described above.
 
-At the time of writing, Render Free web services sleep after 15 minutes of inactivity, cold starts can take about a minute, and local files are lost on sleep/restart/redeploy. Render also applies workspace hours, bandwidth, and build-pipeline quotas; do not attach paid services or a payment method if the deployment must remain strictly free. Neon Free currently lists 100 compute-unit hours and 1 GB storage per project, 5 GB public egress, and scale-to-zero after five minutes idle. Resend Free currently lists 3,000 transactional emails/month with a 100/day cap. Provider limits can change:
+Set `QUEUE_CONNECTION=sync` for the Railway web service unless you separately configure a worker. Synchronous queue processing preserves after-commit behavior and in-app notices, but email API latency can slow the publishing request; failed email delivery is logged and requires follow-up. A dedicated worker can be added later without changing notification recipient logic.
 
-- [Render free-instance limits](https://render.com/docs/free)
+Railway's current Free plan includes $1/month in usage credits, up to 0.5 GB RAM per service and one replica. Free services sleep after roughly 5–10 minutes without outbound traffic and wake on the next request. Monitor usage and billing; do not assume the included credit covers all usage. The container filesystem is ephemeral, so do not store durable uploads or user data there. Railway volumes, additional resources, and higher plan limits may cost money. Neon and Resend have separate plans and quotas; provider limits can change:
+
+- [Railway pricing and plan limits](https://railway.com/pricing)
+- [Railway Docker builds](https://docs.railway.com/builds/dockerfiles)
+- [Railway monorepo root directory](https://docs.railway.com/deployments/monorepo)
+- [Railway public networking](https://docs.railway.com/networking/public-networking)
 - [Neon plans and quotas](https://neon.com/pricing)
 - [Resend email limits](https://resend.com/pricing)
 
-Render explicitly says Free instances are not for production, so use synthetic data and do not enter real student records. Do not use the container filesystem for durable user data. Neon connectivity, PostgreSQL migrations, and the production Docker build must be verified in the deployed environment; automated mail fakes do not prove email delivery.
+Use synthetic data unless the hosting and data handling meet your institution's requirements. Neon connectivity, PostgreSQL migrations, and the production Docker build must be verified in the deployed environment; automated mail fakes do not prove email delivery.
 
 ### Queue operations
 

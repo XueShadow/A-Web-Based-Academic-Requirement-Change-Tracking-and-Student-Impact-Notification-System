@@ -17,7 +17,7 @@ if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
     export CACHE_STORE=file
     export SESSION_DRIVER=file
     export QUEUE_CONNECTION=sync
-    echo "WARNING: The container is using SQLite. Configure Neon PostgreSQL before relying on database writes; SQLite data in this container is not durable." >&2
+    echo "WARNING: SQLite writes are enabled, but container storage is ephemeral; data may be lost when this container is replaced or restarted." >&2
 fi
 
 sed -i "s/^Listen [0-9][0-9]*$/Listen $port/" /etc/apache2/ports.conf
@@ -27,6 +27,14 @@ php artisan migrate --force
 
 if [ -n "${INITIAL_ADMIN_EMAIL:-}" ] && [ -n "${INITIAL_ADMIN_PASSWORD:-}" ]; then
     php artisan db:seed --class=DatabaseSeeder --force
+fi
+
+if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
+    sqlite_database="${DB_DATABASE:-/var/www/html/database/database.sqlite}"
+    if [ -f "$sqlite_database" ]; then
+        chown www-data:www-data "$sqlite_database"
+        chmod 0660 "$sqlite_database"
+    fi
 fi
 
 exec "$@"

@@ -41,7 +41,12 @@ COPY docker-entrypoint.sh /usr/local/bin/requirementpulse-entrypoint
 
 RUN chmod 0755 /usr/local/bin/requirementpulse-entrypoint \
     && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
-    && chown -R www-data:www-data storage bootstrap/cache
+    && touch database/database.sqlite \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chown root:www-data database \
+    && chmod 3770 database \
+    && chown www-data:www-data database/database.sqlite \
+    && chmod 0660 database/database.sqlite
 
 EXPOSE 10000
 ENTRYPOINT ["requirementpulse-entrypoint"]
