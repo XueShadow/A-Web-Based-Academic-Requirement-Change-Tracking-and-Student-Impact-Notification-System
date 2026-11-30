@@ -60,7 +60,7 @@ Use a password of at least 12 characters. It is hashed by Laravel and must never
 - **Coordinators:** currently view requirements and acknowledgments across all sections. Department-specific scoping is not implemented because the data model has no department assignments.
 - **Administrators:** manage accounts and passwords, roles and access, sections and groups, and audit logs. All users can change their own password after confirming their current password.
 
-Administrators can enroll students into sections or groups using their institution IDs (for example, `24-00426`). Instructors can target a whole section, selected groups, or specific active students already enrolled in the requirement's section. Numeric internal user IDs remain accepted for membership APIs.
+Administrators can enroll students into sections or groups using their institution IDs (for example, `24-00426`). Enroll active students before publishing so they are included in that version's notification audience. Instructors can target a whole section, selected groups, or specific active students already enrolled in the requirement's section. Numeric internal user IDs remain accepted for membership APIs.
 
 The interface uses the existing API and authorization rules; client-side navigation is not a security boundary. A requirement belongs to one section, so its targets cannot include a different section. Previewing affected students requires a section ID, duplicate targets are deduplicated, and comparison version query parameters are validated by the API.
 

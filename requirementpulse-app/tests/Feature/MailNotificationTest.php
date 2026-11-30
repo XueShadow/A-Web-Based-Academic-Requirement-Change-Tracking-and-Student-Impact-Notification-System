@@ -51,6 +51,23 @@ class MailNotificationTest extends TestCase
         $this->assertSame('deferred', $mail->connection);
     }
 
+    public function test_publication_reports_zero_recipients_when_section_students_are_inactive(): void
+    {
+        Mail::fake();
+
+        $instructor = $this->makeUser('instructor');
+        [$section, $students] = $this->makeSection($instructor, 1);
+        $students->first()->update(['is_active' => false]);
+        Sanctum::actingAs($instructor);
+
+        $this->postJson('/api/requirements', $this->requirementPayload($section))
+            ->assertCreated()
+            ->assertJsonPath('affected_total', 0);
+
+        $this->assertSame(0, RequirementNotification::count());
+        Mail::assertNothingOutgoing();
+    }
+
     public function test_duplicate_targets_still_queue_one_email_per_affected_student(): void
     {
         Mail::fake();

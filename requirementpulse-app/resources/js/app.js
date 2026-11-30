@@ -481,11 +481,16 @@ async function previewTargets(buttonElement) {
             method: 'POST',
             body: { section_id: sectionId, targets },
         });
-        preview.textContent = `${result.total} active student${result.total === 1 ? '' : 's'} will be notified.`;
-        preview.classList.add('preview-success');
+        const total = Number(result.total) || 0;
+        preview.textContent = total
+            ? `${total} active student${total === 1 ? '' : 's'} will receive an in-app notice. Email requires a valid student address and configured mail service.`
+            : 'No active students match this audience. No in-app notices or emails will be sent.';
+        preview.classList.toggle('preview-success', total > 0);
+        preview.classList.toggle('preview-warning', total === 0);
     } catch (error) {
         preview.textContent = error.message;
         preview.classList.remove('preview-success');
+        preview.classList.remove('preview-warning');
         toastForError(error);
     } finally {
         setLoading(buttonElement, false);
@@ -554,14 +559,22 @@ async function handleSubmit(event) {
         if (kind === 'create-requirement') {
             setLoading(submitButton, true, 'Publishing…');
             const result = await api('/requirements', { method: 'POST', body: buildRequirementPayload(form, false) });
-            showToast('Requirement published. Email notifications are processing in the background.');
+            const affectedTotal = Number(result.affected_total) || 0;
+            showToast(affectedTotal
+                ? `Requirement published for ${affectedTotal} active student${affectedTotal === 1 ? '' : 's'}. In-app notices are ready; email delivery depends on mail settings.`
+                : 'Requirement published, but no active students matched the audience. Check section enrollment and target selection.',
+            affectedTotal ? 'success' : 'error');
             navigate(`/requirements/${result.requirement.requirement_id}`);
             return;
         }
         if (kind === 'edit-requirement') {
             setLoading(submitButton, true, 'Saving version…');
             const result = await api(`/requirements/${form.dataset.id}`, { method: 'PUT', body: buildRequirementPayload(form, true) });
-            showToast(`Version ${result.version.version_no} created.`);
+            const affectedTotal = Number(result.affected_total) || 0;
+            showToast(affectedTotal
+                ? `Version ${result.version.version_no} created for ${affectedTotal} active student${affectedTotal === 1 ? '' : 's'}. In-app notices are ready; email delivery depends on mail settings.`
+                : `Version ${result.version.version_no} created, but no active students matched the audience. Check section enrollment and target selection.`,
+            affectedTotal ? 'success' : 'error');
             navigate(`/requirements/${form.dataset.id}`);
             return;
         }
