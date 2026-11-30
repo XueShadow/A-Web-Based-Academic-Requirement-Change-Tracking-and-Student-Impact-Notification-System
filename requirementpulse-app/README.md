@@ -72,7 +72,7 @@ The current API does not expose self-service registration or forgotten-password 
 
 ## Email configuration
 
-In-app notifications are always created for affected students. Email delivery is queued and uses the existing database queue configuration.
+In-app notifications are always created for affected students. Email delivery uses the configured Laravel queue. When the queue is `sync`, email dispatch is deferred until after the publish response so SMTP latency does not hold up the instructor's screen.
 
 ### Gmail SMTP setup
 
@@ -152,7 +152,7 @@ Add `RESEND_API_KEY` and `MAIL_FROM_ADDRESS` only after configuring a sender ide
 
 `resend/resend-php` is the Laravel 12-compatible Resend transport dependency. Local Gmail SMTP remains available by setting `MAIL_MAILER=smtp` and the Gmail SMTP variables described above.
 
-Set `QUEUE_CONNECTION=sync` for the Railway web service unless you separately configure a worker. Synchronous queue processing preserves after-commit behavior and in-app notices, but email API latency can slow the publishing request; failed email delivery is logged and requires follow-up. A dedicated worker can be added later without changing notification recipient logic.
+Set `QUEUE_CONNECTION=sync` for the Railway web service unless you separately configure a worker. With this setting, the API responds before SMTP work begins, but email is still sent by the web process after the response and is not durable if that process exits. For durable retries and higher-volume delivery, configure a persistent queue and a worker. Railway container storage is ephemeral, so the container's SQLite queue is not suitable for durable mail jobs.
 
 Railway's current Free plan includes $1/month in usage credits, up to 0.5 GB RAM per service and one replica. Free services sleep after roughly 5–10 minutes without outbound traffic and wake on the next request. Monitor usage and billing; do not assume the included credit covers all usage. The container filesystem is ephemeral, so do not store durable uploads or user data there. Railway volumes, additional resources, and higher plan limits may cost money. Neon and Resend have separate plans and quotas; provider limits can change:
 

@@ -428,14 +428,38 @@ export function renderComparison(requirement, versions, comparison, from, to) {
 }
 
 export function renderNotifications(notifications, unreadOnly = false) {
-    const rows = notifications.map((item) => `<article class="notice-card ${item.read_at ? '' : 'unread'}">
-        ${item.read_at ? `<span class="requirement-icon">${icon('bell', 15)}</span>` : '<span class="notification-dot"></span>'}
-        <div class="notice-copy"><strong>${esc(item.message)}</strong><span>Version ${esc(item.version_no)} · ${esc(shortDate(item.created_at))}</span><div class="toolbar space-mt-2">${item.acknowledged ? statusBadge('acknowledged') : statusBadge('needs_acknowledgment')}<a class="inline-link text-small" href="#/notifications/${esc(item.notification_id)}">Open update</a></div></div>
-    </article>`).join('');
+    const rows = notifications.map((item) => {
+        const unread = !item.read_at;
+
+        return `<article class="notice-card ${unread ? 'unread' : ''}">
+            <span class="notice-icon ${unread ? 'is-new' : ''}" aria-hidden="true">${icon('bell', 18)}</span>
+            <div class="notice-copy">
+                <div class="notice-header">
+                    <div class="notice-title-group">
+                        <span class="notice-eyebrow">${unread ? 'New update' : 'Requirement update'}</span>
+                        <h2 class="notice-title">${esc(item.message)}</h2>
+                    </div>
+                    <span class="notice-state">${item.acknowledged ? statusBadge('acknowledged') : statusBadge('needs_acknowledgment')}</span>
+                </div>
+                <div class="notice-footer">
+                    <span class="notice-meta">${icon('calendar', 14)}<span>Version ${esc(item.version_no)} · ${esc(shortDate(item.created_at))}</span></span>
+                    <a class="notice-open" href="#/notifications/${esc(item.notification_id)}">Open update ${icon('arrow', 14)}</a>
+                </div>
+            </div>
+        </article>`;
+    }).join('');
     const action = notifications.some((item) => !item.read_at) ? button('Mark all read', 'read-all', { style: 'secondary', icon: 'check' }) : '';
     return `${pageHeading('Your inbox', 'Notifications', 'Read requirement updates and acknowledge the changes that affect you.', action)}
-        <section class="glass-card card"><div class="toolbar space-mb-4"><a class="badge ${!unreadOnly ? '' : 'badge-muted'}" href="#/notifications">All updates</a><a class="badge ${unreadOnly ? 'badge-warning' : 'badge-muted'}" href="#/notifications?unread=1">Unread only</a><span class="toolbar-spacer"></span><span class="muted text-small">${notifications.length} ${notifications.length === 1 ? 'update' : 'updates'}</span></div>
-        ${notifications.length ? `<div class="stack-gap">${rows}</div>` : emptyState(unreadOnly ? 'All caught up' : 'No notifications yet', unreadOnly ? 'You have no unread requirement updates.' : 'Updates for requirements that affect you will appear here.')}</section>`;
+        <section class="glass-card card notification-panel">
+            <div class="notification-toolbar">
+                <nav class="notification-filters" aria-label="Filter notifications">
+                    <a class="${!unreadOnly ? 'active' : ''}" href="#/notifications" ${!unreadOnly ? 'aria-current="page"' : ''}>All updates</a>
+                    <a class="${unreadOnly ? 'active' : ''}" href="#/notifications?unread=1" ${unreadOnly ? 'aria-current="page"' : ''}>Unread only</a>
+                </nav>
+                <span class="notification-summary">${notifications.length} ${notifications.length === 1 ? 'update' : 'updates'}</span>
+            </div>
+            ${notifications.length ? `<div class="notice-list">${rows}</div>` : emptyState(unreadOnly ? 'All caught up' : 'No notifications yet', unreadOnly ? 'You have no unread requirement updates.' : 'Updates for requirements that affect you will appear here.')}
+        </section>`;
 }
 
 export function renderNotificationDetail(result, notificationId) {

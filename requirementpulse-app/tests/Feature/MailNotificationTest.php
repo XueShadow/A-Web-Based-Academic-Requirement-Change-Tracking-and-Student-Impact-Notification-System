@@ -34,6 +34,23 @@ class MailNotificationTest extends TestCase
         Mail::assertQueued(RequirementUpdateMail::class, 3);
     }
 
+    public function test_requirement_publication_defers_email_when_sync_queue_is_configured(): void
+    {
+        Mail::fake();
+        config()->set('queue.default', 'sync');
+
+        $instructor = $this->makeUser('instructor');
+        [$section] = $this->makeSection($instructor, 1);
+        Sanctum::actingAs($instructor);
+
+        $this->postJson('/api/requirements', $this->requirementPayload($section))
+            ->assertCreated();
+
+        $mail = Mail::queued(RequirementUpdateMail::class)->first();
+        $this->assertNotNull($mail);
+        $this->assertSame('deferred', $mail->connection);
+    }
+
     public function test_duplicate_targets_still_queue_one_email_per_affected_student(): void
     {
         Mail::fake();

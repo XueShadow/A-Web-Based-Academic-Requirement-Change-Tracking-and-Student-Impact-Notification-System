@@ -554,7 +554,7 @@ async function handleSubmit(event) {
         if (kind === 'create-requirement') {
             setLoading(submitButton, true, 'Publishing…');
             const result = await api('/requirements', { method: 'POST', body: buildRequirementPayload(form, false) });
-            showToast('Requirement published and affected students notified.');
+            showToast('Requirement published. Email notifications are processing in the background.');
             navigate(`/requirements/${result.requirement.requirement_id}`);
             return;
         }

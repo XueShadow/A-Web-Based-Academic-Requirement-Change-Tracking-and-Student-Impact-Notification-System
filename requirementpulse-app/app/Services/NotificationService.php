@@ -55,7 +55,12 @@ class NotificationService
 
             DB::afterCommit(function () use ($email, $version, $targetLabels, $affected) {
                 try {
-                    Mail::to($email)->queue(new RequirementUpdateMail($version, $targetLabels));
+                    $mail = new RequirementUpdateMail($version, $targetLabels);
+                    if (config('queue.default') === 'sync') {
+                        $mail->onConnection('deferred');
+                    }
+
+                    Mail::to($email)->queue($mail);
                 } catch (Throwable $exception) {
                     Log::error('RequirementPulse email dispatch failed.', [
                         'requirement_id' => $version->requirement_id,
